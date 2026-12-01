@@ -1,11 +1,10 @@
 // DigestService+Housekeeping.swift
 // DigestService work outside the refresh itself: "Delete all my data", the one-time removal of retired
-// sources, starring projects and variant suggestions, and scheduling the daily background refresh.
+// sources, and starring projects and variant suggestions.
 
 import Foundation
 import SwiftData
-import BackgroundTasks
-import UserNotifications
+import UserNotifications   // clears notifications left by versions before 29 Nov 2026
 
 extension DigestService {
     // MARK: - Delete all my data
@@ -27,7 +26,6 @@ extension DigestService {
         URLCache.shared.removeAllCachedResponses()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
-        BGTaskScheduler.shared.cancelAllTaskRequests()
         lastError = complete ? nil : Self.incompleteDeletionMessage
         return true
     }
@@ -83,7 +81,9 @@ extension DigestService {
         let doneKey = "retired.productHunt"
         guard !AppSettings.defaults.bool(forKey: doneKey), let context = container?.mainContext else { return }
         let retired = "productHunt"
-        let items = (try? context.fetch(FetchDescriptor<Item>(predicate: #Predicate { $0.sourceRaw == retired }))) ?? []
+        // If the read fails, the clean-up isn't marked done, so it runs again at the next launch.
+        guard let items = context.fetchOrLog(FetchDescriptor<Item>(predicate: #Predicate { $0.sourceRaw == retired }),
+                                             "retired sources") else { return }
         items.forEach(context.delete)
         context.saveOrReport("the removal of retired sources")
         Keychain.delete(account: "productHuntToken")
@@ -133,32 +133,5 @@ extension DigestService {
         if summarizer is LLMSummarizer && AppSettings.isOverDailyCap { throw SummarizerError.overDailyLimit }
         idea.extensions = try await summarizer.extensions(for: IdeaBrief(title: idea.title, detail: idea.detail, note: idea.note))
         if let message = container?.mainContext.saveOrReport("the suggestions") { lastError = message }
-    }
-
-    // MARK: - Background refresh
-
-    /// Asks iOS to wake the app around the chosen hour. iOS decides the actual time, and may skip days.
-    /// If iOS refuses the request (for example, Background App Refresh is off), the failure is ignored and
-    /// refreshing by hand still works.
-    func scheduleBackgroundRefresh() {
-        let request = BGAppRefreshTaskRequest(identifier: Self.backgroundTaskID)
-        request.earliestBeginDate = Self.nextOccurrence(ofHour: AppSettings.notifyHour, after: .now)
-        try? BGTaskScheduler.shared.submit(request)
-    }
-
-    /// Called when iOS grants a background refresh: books the next one, then refreshes (only if today has
-    /// no digest yet) and notifies. Stops cleanly if iOS ends the background time.
-    func runBackgroundRefresh() async {
-        scheduleBackgroundRefresh()
-        await refresh(force: false, notify: true, cancelWithCaller: true)
-    }
-
-    /// The next time the clock shows `hour`:00 after `date` (today if still ahead, otherwise tomorrow).
-    /// - Parameters:
-    ///   - hour: 0–23 in the phone's calendar and time zone.
-    ///   - date: The starting point.
-    /// - Returns: That moment, or `date` itself if the calendar can't find one.
-    nonisolated static func nextOccurrence(ofHour hour: Int, after date: Date) -> Date {
-        Calendar.current.nextDate(after: date, matching: DateComponents(hour: hour, minute: 0), matchingPolicy: .nextTime) ?? date
     }
 }

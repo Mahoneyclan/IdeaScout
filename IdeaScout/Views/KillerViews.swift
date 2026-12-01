@@ -1,6 +1,6 @@
 // KillerViews.swift
-// Killer ideas on screen: the Ideas tab (leaderboard), idea cards and badges. The detail screen is in
-// KillerIdeaDetailView.swift; today's status and the refresh button are in RefreshViews.swift.
+// Killer ideas on screen: "All ideas" (the ranked lists with area filters, opened from the Ideas home), idea cards and
+// badges. The home page is IdeasHomeView.swift; the detail screen is KillerIdeaDetailView.swift.
 
 import SwiftUI
 import SwiftData
@@ -12,7 +12,7 @@ import UIKit
 enum KillerScoreMetrics {
     /// Name, symbol and field of each score, in display order. `canBeUnscored` marks scores that older
     /// ideas don't have (stored as 0), which are shown as "Not scored" and left out of the weakest score.
-    static let metrics: [(name: String, symbol: String, value: KeyPath<KillerIdea, Int>, canBeUnscored: Bool)] = [
+    static var metrics: [(name: String, symbol: String, value: KeyPath<KillerIdea, Int>, canBeUnscored: Bool)] { [
         ("Pain", "bandage", \.pain, false),
         ("Willing to pay", "dollarsign.circle", \.willingToPay, false),
         ("Buildable solo", "hammer", \.buildability, true),
@@ -20,7 +20,7 @@ enum KillerScoreMetrics {
         ("Gap", "arrow.triangle.branch", \.gap, false),
         ("Fit for me", "person.crop.circle.badge.checkmark", \.fit, false),
         ("Why now", "clock", \.timing, false),
-    ]
+    ] }
 
     /// The scores this idea was actually given: older ideas leave out buildability and sales channel.
     /// - Parameter idea: The idea to check.
@@ -85,6 +85,8 @@ struct KillerStatusLabel: View {
 struct KillerIdeaCard: View {
     /// The idea to show.
     let idea: KillerIdea
+    /// Marks it NEW (first found in the latest scan).
+    var markNew = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -95,12 +97,17 @@ struct KillerIdeaCard: View {
             }
             HStack {
                 KillerStatusLabel(score: idea.killerScore, rejected: idea.criticRejected)
+                if markNew { Text("NEW").font(.caption2.bold()).foregroundStyle(.green) }
                 if idea.isSaved {
                     Image(systemName: "bookmark.fill").font(.caption2).foregroundStyle(.indigo)
                         .accessibilityLabel("Saved")
                 }
                 Text("Last seen \(idea.lastSeen.formatted(date: .abbreviated, time: .omitted))")
                     .font(.caption2).foregroundStyle(.secondary)
+            }
+            if !idea.area.isEmpty && idea.undercutApp.isEmpty {
+                Label(idea.area, systemImage: "scope").font(.caption2).foregroundStyle(.secondary)
+                    .accessibilityLabel("Interest area: \(idea.area)")
             }
             if !idea.undercutApp.isEmpty {
                 Label("Gap spotted in \(idea.undercutApp)", systemImage: "sparkles")
@@ -136,9 +143,10 @@ struct KillerIdeaCard: View {
 
 // MARK: - Ideas tab
 
-/// Every idea so far, best first: killers (at or above the quality bar), then near-misses.
+/// "All ideas": every idea so far, best first: killers (at or above the quality bar), then near-misses, then rejected,
+/// with area filters. Opened from the Ideas home ("See all ideas"; Google-style plan, 30 Nov 2026).
 /// Ideas that come back on several days show how many days, without a ranking bonus.
-struct LeaderboardView: View {
+struct AllIdeasView: View {
     @Environment(\.modelContext) private var context
     @Environment(DigestService.self) private var service
     @Query private var ideas: [KillerIdea]
@@ -146,72 +154,80 @@ struct LeaderboardView: View {
     @AppStorage(AppSettings.Keys.qualityBar) private var qualityBar = AppSettings.defaultQualityBar
     /// The idea waiting for "Dismiss" confirmation.
     @State private var pendingDismiss: KillerIdea?
-    /// Shows the "Reimagine an app" sheet.
-    @State private var showUndercut = false
+    /// The area filter on the full list (an area key), or `nil` for all.
+    @State private var areaFilter: String?
+    @AppStorage(AppSettings.Keys.interestArea) private var firstArea = ""
+
+    /// Today's latest scan, of any area.
+    private var today: Digest? { digests.first { Calendar.current.isDateInToday($0.day) } }
 
     /// Ideas not dismissed: those judged on the five principles first, then best killer score.
     private var ranked: [KillerIdea] { ideas.filter { !$0.isDismissed }.sorted(by: KillerIdea.ranksAbove) }
 
     var body: some View {
-        let killers = ranked.filter { !$0.criticRejected && $0.killerScore >= qualityBar }
-        let nearMisses = ranked.filter { !$0.criticRejected && $0.killerScore < qualityBar }
-        let rejected = ranked.filter(\.criticRejected)
-        NavigationStack {
-            List {
-                Section { TodayStatus(today: digests.first { Calendar.current.isDateInToday($0.day) }, ideas: ideas) }
-                RefreshChecklist(live: service.live, isRefreshing: service.isRefreshing)
-                if !service.isRefreshing && ranked.isEmpty {
-                    let today = digests.first { Calendar.current.isDateInToday($0.day) }
-                    Section {
-                        IdeasEmptyState(lastNote: service.lastError ?? today?.warnings.last.map { DigestWarning.parts($0).message },
-                                        refreshedToday: today != nil)
-                    }
+        let filters = KillerIdea.areaFilters(ranked, firstArea: firstArea)
+        // A filter whose area has no ideas left (all dismissed) falls back to all.
+        let filter = filters.contains { $0.key == areaFilter } ? areaFilter : nil
+        let shown = KillerIdea.inArea(filter, ranked, firstArea: firstArea)
+        let killers = shown.filter { !$0.criticRejected && $0.killerScore >= qualityBar }
+        let nearMisses = shown.filter { !$0.criticRejected && $0.killerScore < qualityBar }
+        let rejected = shown.filter(\.criticRejected)
+        List {
+            if !service.isRefreshing && ranked.isEmpty {
+                Section {
+                    IdeasEmptyState(lastNote: service.lastError ?? today?.warnings.last.map { DigestWarning.parts($0).message },
+                                    refreshedToday: today != nil)
                 }
-                if !killers.isEmpty {
-                    Section("Killer ideas") { rows(killers) }
-                }
-                if !nearMisses.isEmpty {
-                    Section {
-                        rows(nearMisses, offset: killers.count)
-                    } header: {
-                        Text("Almost there")
-                    } footer: {
-                        Text("Survived the devil's advocate but scored below your minimum score (\(qualityBar.formatted()) / 5). They can climb if they come back on later days.")
-                    }
-                }
-                if !rejected.isEmpty {
-                    Section {
-                        rows(rejected, offset: killers.count + nearMisses.count)
-                    } header: {
-                        Text("Not worth testing")
-                    } footer: {
-                        Text("The devil's advocate didn't think these worth a one-week test; its reason is on each idea. You can still improve them or disagree.")
+            }
+            if filters.count > 1 {
+                Section("All ideas") {
+                    FlowLayout(spacing: 8) {
+                        ChoiceChip(title: "All", isSelected: filter == nil) { areaFilter = nil }
+                        ForEach(filters, id: \.key) { area in
+                            ChoiceChip(title: area.name, isSelected: filter == area.key) { areaFilter = area.key }
+                                .accessibilityLabel("Show \(area.name) ideas")
+                        }
                     }
                 }
             }
-            .readableList()
-            .navigationTitle("Ideas")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Reimagine an app", systemImage: "sparkles") { showUndercut = true }
+            if !killers.isEmpty {
+                Section("Killer ideas") { rows(killers) }
+            }
+            if !nearMisses.isEmpty {
+                Section {
+                    rows(nearMisses, offset: killers.count)
+                } header: {
+                    Text("Almost there")
+                } footer: {
+                    Text("Survived the devil's advocate but scored below your minimum score (\(qualityBar.formatted()) / 5). They can climb if they come back on later days.")
                 }
             }
-            .sheet(isPresented: $showUndercut) { UndercutView() }
-            .pullToRefresh()
-            // An alert rather than a confirmation dialog: it comes from a swipe, so on iPad there's no button to point at.
-            .alert("Dismiss \(pendingDismiss?.title ?? "this idea")?",
-                   isPresented: Binding(get: { pendingDismiss != nil }, set: { if !$0 { pendingDismiss = nil } })) {
-                Button("Cancel", role: .cancel) { pendingDismiss = nil }
-                Button("Dismiss", role: .destructive) {
-                    // Hidden rather than deleted, so its history and a saved copy are kept.
-                    if let idea = pendingDismiss { idea.isDismissed = true; context.saveOrReport("the dismissal") }
-                    pendingDismiss = nil
+            if !rejected.isEmpty {
+                Section {
+                    rows(rejected, offset: killers.count + nearMisses.count)
+                } header: {
+                    Text("Not worth testing")
+                } footer: {
+                    Text("The devil's advocate didn't think these worth a one-week test; its reason is on each idea. You can still improve them or disagree.")
                 }
-            } message: {
-                Text(pendingDismiss?.isSaved == true
-                     ? "It's hidden from this list but stays in Saved. It comes back if it's proposed again."
-                     : "It's hidden from this list. It comes back if it's proposed again on a later day.")
             }
+        }
+        .readableList()
+        .navigationTitle("All ideas")
+        .navigationBarTitleDisplayMode(.inline)
+        // An alert rather than a confirmation dialog: it comes from a swipe, so on iPad there's no button to point at.
+        .alert("Dismiss \(pendingDismiss?.title ?? "this idea")?",
+               isPresented: Binding(get: { pendingDismiss != nil }, set: { if !$0 { pendingDismiss = nil } })) {
+            Button("Cancel", role: .cancel) { pendingDismiss = nil }
+            Button("Dismiss", role: .destructive) {
+                // Hidden rather than deleted, so its history and a saved copy are kept.
+                if let idea = pendingDismiss { idea.isDismissed = true; context.saveOrReport("the dismissal") }
+                pendingDismiss = nil
+            }
+        } message: {
+            Text(pendingDismiss?.isSaved == true
+                 ? "It's hidden from this list but stays in Saved. It comes back if it's proposed again."
+                 : "It's hidden from this list. It comes back if it's proposed again on a later day.")
         }
     }
 

@@ -45,7 +45,7 @@ struct CloudSyncTests {
         store.values[CloudSync.ledgerPrefix + "ipad"] = try JSONEncoder().encode(other)
         store.values[CloudSync.ledgerPrefix + "iphone"] = try JSONEncoder().encode(["2026-11-12": ["Trends": UsageTracker.Usage(dollars: 9)]])
         let own: UsageTracker.Ledger = ["2026-11-12": ["Trends": .init(calls: 1, dollars: 0.20)]]
-        let total = CloudSync.combined(own, others: CloudSync.otherLedgers(in: store, excluding: "iphone"))
+        let total = CloudSync.combined(own, others: CloudSync.otherLedgers(in: store, excluding: "iphone", onUnreadable: {}))
         #expect(abs((total["2026-11-12"]?["Trends"]?.cost ?? 0) - 0.50) < 0.0001, "this device's own entry isn't counted twice")
     }
 
@@ -58,14 +58,25 @@ struct CloudSyncTests {
         #expect(try JSONDecoder().decode(UsageTracker.Ledger.self, from: shared).keys.sorted() == [today])
     }
 
-    @Test(arguments: [("ipad", 0.0, true), ("ipad", 29 * 60.0, true), ("ipad", 31 * 60.0, false),
-                      ("iphone", 60.0, false), ("ipad", -86_400.0 * 1.5, false)])
-    func anAutomaticScanWaitsForTheOtherDevice(device: String, startedAgo: Double, waits: Bool) {
+    /// Money: an unreadable spending record is kept aside and pauses paid AI for the rest of that day only.
+    @Test func unreadableSpendingRecordPausesPaidAIForTheDay() throws {
+        let defaults = freshDefaults()
         let now = Date(timeIntervalSince1970: 1_794_000_000)
-        let started = now.addingTimeInterval(-startedAgo)
-        let note = CloudSync.ScanNote(day: UsageTracker.dayKey(started), deviceID: device, startedAt: started)
-        #expect(CloudSync.otherDeviceIsScanning(note, deviceID: "iphone", now: now) == waits)
-        #expect(!CloudSync.otherDeviceIsScanning(nil, deviceID: "iphone", now: now))
+        let damaged = Data("not json".utf8)
+        defaults.set(damaged, forKey: "usage.ledger")
+        #expect(UsageTracker.load(from: defaults, now: now).isEmpty)
+        #expect(defaults.data(forKey: UsageTracker.damagedLedgerKey) == damaged, "kept, not overwritten")
+        #expect(UsageTracker.isUnreadableToday(in: defaults, now: now))
+        #expect(!UsageTracker.isUnreadableToday(in: defaults, now: now.addingTimeInterval(86_400)), "back to normal tomorrow")
+    }
+
+    /// Money: another device's copy that can't be read isn't counted as $0; it's dropped and today is paused.
+    @Test func unreadableOtherDeviceSpendingPausesPaidAI() throws {
+        let store = FakeStore()
+        store.values[CloudSync.ledgerPrefix + "ipad"] = Data("not json".utf8)
+        var flagged = 0
+        #expect(CloudSync.otherLedgers(in: store, excluding: "iphone", onUnreadable: { flagged += 1 }).isEmpty)
+        #expect(flagged == 1 && store.values[CloudSync.ledgerPrefix + "ipad"] == nil)
     }
 }
 
@@ -107,6 +118,22 @@ struct SyncHousekeepingTests {
         #expect(SyncHousekeeping.mergeDuplicates(in: context) == 1)
         #expect(try context.fetch(FetchDescriptor<Digest>()).map(\.summarizer) == ["Claude"])
         #expect(try context.fetch(FetchDescriptor<Theme>()).isEmpty, "the removed scan's trends go with it")
+    }
+
+    /// Scans of two interest areas on the same day are different scans, so both are kept; two copies of one area's
+    /// scan are still merged.
+    @Test func scansOfDifferentAreasOnOneDayAreBothKept() throws {
+        let context = try context()
+        let day = Calendar.current.startOfDay(for: .now)
+        let scans = ["Dog groomers", "Bookkeeping", "bookkeeping "].map { area in
+            let scan = Digest(day: day, summarizer: "Claude")
+            scan.area = area
+            return scan
+        }
+        scans.forEach(context.insert)
+        #expect(SyncHousekeeping.mergeDuplicates(in: context) == 1)
+        #expect(try context.fetch(FetchDescriptor<Digest>()).map { $0.area.lowercased().trimmingCharacters(in: .whitespaces) }.sorted()
+                == ["bookkeeping", "dog groomers"])
     }
 
     @Test func starredTwiceKeepsTheFirstWithNotes() throws {

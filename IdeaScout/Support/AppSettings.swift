@@ -1,11 +1,9 @@
 // AppSettings.swift
 // Typed access to the user's preferences (UserDefaults) and the rules that pick which AI runs.
 // Screens edit the same keys with @AppStorage, so changes apply immediately everywhere. Secrets are
-// never stored here: API keys live in the Keychain (Keychain.swift). Also holds Notifier, the local
-// "ideas are ready" notification.
+// never stored here: API keys live in the Keychain (Keychain.swift).
 
 import Foundation
-import UserNotifications
 
 /// Non-secret preferences, stored in UserDefaults. The Settings screen edits the same keys via @AppStorage.
 enum AppSettings {
@@ -15,8 +13,6 @@ enum AppSettings {
         static let topics = "topics"
         /// The chosen AIProvider (raw value).
         static let aiProvider = "aiProvider"
-        /// Hour (5–11) around which the daily background refresh is requested.
-        static let notifyHour = "notifyHour"
         /// Trend ranking weight (0–2) for novelty.
         static let weightNovelty = "weight.novelty"
         /// Trend ranking weight (0–2) for momentum.
@@ -134,15 +130,23 @@ enum AppSettings {
         if current != saved { defaults.set(current, forKey: Keys.dailyCap) }
     }
 
-    /// Whether today's recorded spending has reached the limit.
-    static var isOverDailyCap: Bool { overCap(spent: UsageTracker.summary().today.cost, cap: dailyCap) }
+    /// Whether today's recorded spending has reached the limit, or isn't fully known today (counted as reached).
+    static var isOverDailyCap: Bool {
+        let spent = UsageTracker.summary().today.cost   // read first: reading may find the record unreadable
+        return overCap(spent: spent, cap: dailyCap, unreadable: UsageTracker.isUnreadableToday())
+    }
+
+    /// Said instead of "limit reached" when today's spending record couldn't be read.
+    static let unreadableSpendingNote = "IdeaScout couldn't read today's spending record, so paid AI is paused until "
+        + "tomorrow to keep you within your limit."
 
     /// The spending-limit rule, separate from storage so it can be unit tested.
     /// - Parameters:
     ///   - spent: Dollars recorded today.
     ///   - cap: The daily limit (0 = no limit).
-    /// - Returns: `true` if a limit is set (`cap` > 0) and `spent` has reached it.
-    static func overCap(spent: Double, cap: Double) -> Bool { cap > 0 && spent >= cap }
+    ///   - unreadable: Whether today's spending isn't fully known (then a set limit counts as reached).
+    /// - Returns: `true` if a limit is set (`cap` > 0) and `spent` has reached it, or today's spending is unknown.
+    static func overCap(spent: Double, cap: Double, unreadable: Bool = false) -> Bool { cap > 0 && (unreadable || spent >= cap) }
 
     /// The area every idea must be in; empty means any area (owner's decision, 11 Nov 2026: this replaces "at least
     /// two ideas a day in the industry focus", and the default is blank).
@@ -194,11 +198,6 @@ enum AppSettings {
     static let defaultClaudeMaxItems = 300
     /// Item limits offered in Settings.
     static let maxItemChoices = [100, 150, 300, 500]
-
-    /// Hour for the daily refresh request (default 7 am).
-    static var notifyHour: Int {
-        defaults.object(forKey: Keys.notifyHour) as? Int ?? 7
-    }
 
     /// True while unit tests run, so the app doesn't fetch live data in the background of a test.
     static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -296,33 +295,5 @@ enum AppSettings {
     /// - Returns: The value, or 0 if it's negative or not a finite number.
     static func sanitizedPrice(_ value: Double) -> Double {
         value.isFinite ? max(0, value) : 0
-    }
-}
-
-/// The local notification sent when a background refresh has built the day's digest.
-enum Notifier {
-    /// Asks the user for permission to show notifications.
-    /// - Returns: Whether permission was granted.
-    static func requestPermission() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-    }
-
-    /// Whether notifications are already allowed (without asking).
-    static func isAllowed() async -> Bool {
-        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
-    }
-
-    /// Posts "Today's ideas are ready" immediately. Contains counts only, no idea text.
-    /// - Parameters:
-    ///   - themes: Number of themes in the digest.
-    ///   - items: Number of projects in the digest.
-    /// - Note: Failures (for example, notifications are off) are ignored.
-    static func digestReady(themes: Int, items: Int) async {
-        let content = UNMutableNotificationContent()
-        content.title = "Today's ideas are ready"
-        content.body = "\(themes) themes from \(items) new projects."
-        content.sound = .default
-        let request = UNNotificationRequest(identifier: "digest-\(Date.now.timeIntervalSince1970)", content: content, trigger: nil)
-        try? await UNUserNotificationCenter.current().add(request)
     }
 }

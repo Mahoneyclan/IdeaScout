@@ -95,9 +95,9 @@ struct UndercutServiceTests {
         let searcher = ScriptedPriceChecker(search: .success(found), formatted: Self.group, profile: Self.profile)
         let reviewsFeed = Data(#"{"feed":{"entry":[{"id":{"label":"r1"},"title":{"label":"Can't share"},"content":{"label":"No family sharing."},"im:rating":{"label":"1"},"updated":{"label":"2026-11-10T10:00:00-07:00"}}]}}"#.utf8)
         var deps = DigestService.Dependencies(
-            makeFetchers: { [] }, makeSummarizer: { LLMSummarizer(client: llm) },
+            makeFetchers: { _ in [] }, makeSummarizer: { LLMSummarizer(client: llm) },
             freeSummarizer: { KeywordSummarizer(topics: []) }, isOverDailyCap: { false },
-            needsConsent: { false }, notify: { _, _ in }, priceChecker: { claude ? searcher as (any WebSearchClient & LLMClient) : nil })
+            needsConsent: { false }, priceChecker: { claude ? searcher as (any WebSearchClient & LLMClient) : nil })
         deps.httpGet = { url in
             #expect(url.absoluteString.hasPrefix("https://itunes.apple.com/au/rss/customerreviews/"), "only Apple's review feed")
             return reviewsFeed
@@ -128,6 +128,19 @@ struct UndercutServiceTests {
         #expect(idea.title == "ChoreChart" && idea.undercutApp == "Things 3")
         #expect(try context.fetch(FetchDescriptor<KillerIdea>()).count == 1 && service.undercutStep.isEmpty)
         ReimagineStore.deleteAll()
+    }
+
+    /// A saved-runs file that can't be read is kept aside, not overwritten by the next save.
+    @Test func damagedRunsFileIsKeptNotOverwritten() throws {
+        ReimagineStore.fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("reimagine-\(UUID()).json")
+        let damaged = Data("not json".utf8)
+        try damaged.write(to: ReimagineStore.fileURL)
+        #expect(ReimagineStore.load().isEmpty)
+        ReimagineStore.remove(UUID())
+        let kept = ReimagineStore.fileURL.appendingPathExtension("damaged")
+        #expect((try? Data(contentsOf: kept)) == damaged)
+        ReimagineStore.deleteAll()
+        #expect(!FileManager.default.fileExists(atPath: kept.path), "Delete all my data removes the kept copy too")
     }
 
     /// A rejected idea is returned with its objection, not saved silently.

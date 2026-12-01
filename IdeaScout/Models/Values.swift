@@ -236,6 +236,20 @@ enum DigestWarning {
         if let http = error as? LLMHTTPError { return (http.errorDescription ?? "", http.technicalDetail) }
         return (error.localizedDescription, nil)
     }
+
+    /// What happened to the items after the AI failed and the app grouped them by the user's topics.
+    /// - Parameters:
+    ///   - groups: How many topics matched at least one item.
+    ///   - hasTopics: Whether the user has any topics set.
+    ///   - leftOut: How many items were dropped because they aren't in English (only the AI translates).
+    /// - Returns: One or two plain sentences for the end of the warning.
+    static func keywordFallbackNote(groups: Int, hasTopics: Bool, leftOut: Int) -> String {
+        let grouping = groups > 0 ? "Grouped by your topics instead."
+            : hasTopics ? "None of today's items mention your topics, so there are no trends today."
+            : "You haven't set any topics, so there are no trends today."
+        guard leftOut > 0 else { return grouping }
+        return grouping + " \(leftOut) item\(leftOut == 1 ? " that isn't" : "s that aren't") in English \(leftOut == 1 ? "was" : "were") left out."
+    }
 }
 
 // MARK: - Safe links

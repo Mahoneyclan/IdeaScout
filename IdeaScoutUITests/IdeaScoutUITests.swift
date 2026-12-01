@@ -7,6 +7,7 @@
 
 import XCTest
 
+@MainActor
 final class IdeaScoutUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
@@ -52,12 +53,24 @@ final class IdeaScoutUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Ideas"].waitForExistence(timeout: 10))
     }
 
-    /// The main action: the automatic refresh at launch shows the day's idea; its screen lists the principles, the
-    /// competitor and how the price compares with the 25% cap; refreshing asks first in a pop-up (it costs money).
-    func testRefreshShowsTheIdeaAndASecondRefreshAsksFirst() {
+    /// The main action: typing an area in the home's search box and tapping the magnifying glass asks first in a
+    /// pop-up (it costs money), then opens the scan's results page with its idea; the idea's screen lists the
+    /// principles, the competitor and how the price compares with the 25% cap. Saving the area makes it a tile on the
+    /// home; tapping it scans at once, except that a second scan of the same area today asks first (owner, 29 Nov 2026:
+    /// "No, scan at once"; "pop-up for repeats only"; Google-style home, 30 Nov 2026).
+    func testScanShowsTheIdeaAndASecondScanAsksFirst() {
         let app = launch("-ui-skip-welcome")
+        let box = app.textFields["areaBox"]
+        XCTAssertTrue(box.waitForExistence(timeout: 10))
+        box.tap()
+        box.typeText("invoicing")
+        app.buttons["scanButton"].tap()
+        XCTAssertTrue(element(app, containing: "Takes a few minutes").waitForExistence(timeout: 5), "a typed scan asks first")
+        button(app, startingWith: "Scan (").tap()
+        XCTAssertTrue(element(app, containing: "complaints and trends").waitForExistence(timeout: 20), "the scan should finish")
         let idea = element(app, containing: "NudgeBill")
-        XCTAssertTrue(idea.waitForExistence(timeout: 20))
+        for _ in 0..<4 where !idea.isHittable { app.swipeUp() }
+        XCTAssertTrue(idea.waitForExistence(timeout: 5))
         XCTAssertTrue(element(app, containing: "Undercuts DunningDesk").exists, "the card should say which competitor it undercuts")
         idea.tap()
         let payback = element(app, containing: "Sales cover the build cost")
@@ -67,11 +80,14 @@ final class IdeaScoutUITests: XCTestCase {
         for _ in 0..<3 where !cap.exists { app.swipeUp() }
         XCTAssertTrue(cap.exists, "the price should be compared with the 25% cap")
         app.navigationBars.buttons.firstMatch.tap()
-        // Pulling down and the ↻ button open the same pop-up; the button is the reliable one to tap in a test.
-        let refresh = app.navigationBars["Ideas"].buttons["Refresh"]
-        XCTAssertTrue(refresh.waitForExistence(timeout: 5))
-        refresh.tap()
-        XCTAssertTrue(element(app, containing: "Run another refresh today?").waitForExistence(timeout: 5), "a refresh asks first")
+        let save = button(app, startingWith: "Save invoicing")
+        for _ in 0..<4 where !save.isHittable { app.swipeDown() }
+        save.tap()
+        app.navigationBars.buttons.firstMatch.tap()   // back to the home page
+        let area = app.buttons["Scan invoicing"]
+        XCTAssertTrue(area.waitForExistence(timeout: 5), "the saved area should appear as a tile on the home page")
+        area.tap()
+        XCTAssertTrue(element(app, containing: "again today?").waitForExistence(timeout: 5), "a repeat scan asks first")
         app.alerts.buttons["Cancel"].tap()
     }
 

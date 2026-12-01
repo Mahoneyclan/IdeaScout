@@ -19,3 +19,8 @@ local-data/
 CLAUDE.md
 docs/
 store/LISTING.md
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision

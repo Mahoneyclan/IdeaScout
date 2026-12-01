@@ -50,7 +50,7 @@ struct ReadableListMargins: ViewModifier {
     ///   - width: The list's width.
     ///   - maxWidth: The column width.
     /// - Returns: Half the width beyond `maxWidth`, or 0 when the window isn't wider than it.
-    static func margin(for width: CGFloat, maxWidth: CGFloat = Layout.readableWidth) -> CGFloat {
+    nonisolated static func margin(for width: CGFloat, maxWidth: CGFloat = Layout.readableWidth) -> CGFloat {
         max(0, (width - maxWidth) / 2)
     }
 }

@@ -22,7 +22,7 @@ extension ClaudeClient: WebSearchClient {
         for _ in 0...Self.maxContinuations {
             let payload = try JSONSerialization.data(withJSONObject: Self.searchBody(
                 system: system, messages: messages, maxSearches: maxSearches, blockedDomains: blockedDomains, model: model))
-            let data = try await LLMRetry.run { try await sendSearch(payload, feature: feature) }
+            let data = try await LLMRetry.run { try await sendSearch(payload, feature: feature, maxSearches: maxSearches) }
             let reply = try Self.parseSearchReply(data)
             found.text += reply.text
             found.sources.formUnion(reply.sources)
@@ -109,8 +109,9 @@ extension ClaudeClient: WebSearchClient {
                            stopReason: stop)
     }
 
-    /// One attempt; records tokens and searches.
-    private func sendSearch(_ payload: Data, feature: String) async throws -> Data {
+    /// One attempt; records tokens and searches. If the reply's search count can't be read, the most allowed is
+    /// charged, so unknown spending never counts as $0.
+    private func sendSearch(_ payload: Data, feature: String, maxSearches: Int) async throws -> Data {
         var request = URLRequest(url: Self.endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = 300
@@ -124,7 +125,7 @@ extension ClaudeClient: WebSearchClient {
                                retryAfter: http.value(forHTTPHeaderField: "retry-after").flatMap(Double.init),
                                detail: String(decoding: data.prefix(300), as: UTF8.self))
         }
-        let searches = (try? Self.parseSearchReply(data).searches) ?? 0
+        let searches = (try? Self.parseSearchReply(data).searches) ?? maxSearches
         UsageTracker.record(response: data, feature: feature, price: price,
                             extraDollars: Double(searches) * PriceCheck.pricePerSearch)
         return data

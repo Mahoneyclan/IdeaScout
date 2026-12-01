@@ -6,6 +6,7 @@
 
 import XCTest
 
+@MainActor
 final class ScreenshotTests: XCTestCase {
     override func setUpWithError() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["IDEASCOUT_SCREENSHOTS"] == "1", "screenshots only on request")
@@ -32,6 +33,18 @@ final class ScreenshotTests: XCTestCase {
         return inTabBar.exists ? inTabBar : app.buttons[name].firstMatch
     }
 
+    /// Scans a typed area and confirms the cost pop-up (a repeat today asks too, with the same button).
+    private func scan(_ app: XCUIApplication) {
+        let box = app.textFields["areaBox"]
+        XCTAssertTrue(box.waitForExistence(timeout: 10))
+        box.tap()
+        box.typeText("invoicing")
+        app.buttons["scanButton"].tap()
+        let confirm = button(app, startingWith: "Scan (")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+    }
+
     func testAppStoreScreenshots() {
         // Portrait on both: Apple accepts portrait 13" iPad screenshots, and captures taken in landscape come out sideways.
         XCUIDevice.shared.orientation = .portrait
@@ -40,7 +53,8 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-ui-testing", "-ui-skip-welcome", "-ui-screenshots", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
 
-        // 1. The Ideas list, after the launch refresh.
+        // 1. The Ideas list, after a scan (there's no scan at launch; owner, 29 Nov 2026).
+        scan(app)
         let idea = element(app, containing: "NudgeBill")
         XCTAssertTrue(idea.waitForExistence(timeout: 40))
         sleep(2)
@@ -53,16 +67,17 @@ final class ScreenshotTests: XCTestCase {
         shot(app, "2-idea")
 
         // 5 (taken now, shown later). The starter kit, made by the scripted AI.
-        button(app, startingWith: "Starter kit").tap()
-        let make = button(app, startingWith: "Make starter kit")
+        button(app, startingWith: "Start building").tap()
+        let make = button(app, startingWith: "Make build plan")
         XCTAssertTrue(make.waitForExistence(timeout: 10))
         make.tap()
-        XCTAssertTrue(button(app, startingWith: "Copy prompt").waitForExistence(timeout: 20))
+        XCTAssertTrue(button(app, startingWith: "Share first prompt").waitForExistence(timeout: 20))
         sleep(1)
         shot(app, "5-starter-kit")
         // Back to the Ideas list by restarting (the back button differs between iPhone and iPad layouts).
         app.terminate()
         app.launch()
+        if !element(app, containing: "NudgeBill").waitForExistence(timeout: 5) { scan(app) }
         XCTAssertTrue(element(app, containing: "NudgeBill").waitForExistence(timeout: 40))
 
         // 4. Reimagine an app: explained, with a way to reimagine it chosen.
@@ -79,9 +94,12 @@ final class ScreenshotTests: XCTestCase {
         shot(app, "4-reimagine")
         app.buttons["Close"].firstMatch.tap()
 
-        // 3. A refresh in progress, step by step (test mode pauses at the devil's advocate).
-        app.navigationBars["Ideas"].buttons["Refresh"].tap()
-        let refresh = app.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Refresh'")).firstMatch
+        // 3. A scan in progress, step by step (test mode pauses at the devil's advocate).
+        let box = app.textFields["areaBox"]
+        box.tap()
+        box.typeText("invoicing")
+        app.buttons["scanButton"].tap()
+        let refresh = app.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Scan ('")).firstMatch
         XCTAssertTrue(refresh.waitForExistence(timeout: 5))
         refresh.tap()
         XCTAssertTrue(element(app, containing: "Testing each idea").waitForExistence(timeout: 20))

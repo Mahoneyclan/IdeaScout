@@ -136,7 +136,7 @@ extension KillerEngine {
     }
 
     /// JSON Schema for pass 2. Keep in sync with `parseReviews` and the instructions.
-    static let reviewSchema: [String: Any] = [
+    static var reviewSchema: [String: Any] { [
         "type": "object",
         "properties": [
             "reviews": [
@@ -168,7 +168,7 @@ extension KillerEngine {
         ],
         "required": ["reviews"],
         "additionalProperties": false,
-    ]
+    ] }
 
     /// Longest believable build, in days; longer estimates are capped.
     static let maxBuildDays = 365

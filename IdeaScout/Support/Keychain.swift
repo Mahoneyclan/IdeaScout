@@ -61,7 +61,7 @@ enum Keychain {
     }
 
     /// The protection class used for every saved secret.
-    static let accessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    static var accessibility: CFString { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly }
 
     /// Security: run once at launch, before any key is read.
     /// - A fresh install has empty UserDefaults, but iOS keeps Keychain entries after an app is deleted, so

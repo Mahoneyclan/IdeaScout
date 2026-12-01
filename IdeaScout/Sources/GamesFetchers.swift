@@ -142,7 +142,7 @@ enum SteamStore {
         let entries = try parseFeatured(data)
         return await withTaskGroup(of: FetchedItem?.self) { group in
             for entry in entries.prefix(20) {
-                group.addTask { try? await details(for: entry) }
+                group.addTask { try? await details(for: entry) }   // one game's details failing just leaves it out
             }
             var items: [FetchedItem] = []
             for await item in group { if let item { items.append(item) } }

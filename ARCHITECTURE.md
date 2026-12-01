@@ -3,7 +3,7 @@
 A plain-language map of how the app fits together. File names are in `IdeaScout/`.
 
 ## What the app does
-Once a day (or when the user asks), IdeaScout:
+When the user pulls down on the Ideas tab and confirms the cost, IdeaScout:
 1. reads public sources: complaints, startups, launches, government spending;
 2. asks the user's chosen AI to group them into **pain clusters** (problems one type of buyer has) and **trends** (things being built);
 3. asks the AI for **money-making ideas** (for businesses or consumers), then asks it again, as a devil's advocate, to try to kill them;
@@ -46,10 +46,10 @@ KillerIdea  – an AI business idea that survived the devil's advocate; updated 
 ## Services
 | Service | File | Role |
 |---|---|---|
-| `DigestService` | `App/DigestService.swift` | Runs a refresh end to end, saves results, schedules background refreshes |
+| `DigestService` | `App/DigestService.swift` | Runs a refresh end to end, saves results |
 | Fetchers | `Sources/` (one file per source family; shared helpers in `SourceSupport.swift`) | One per source; keyless public APIs; return `FetchedItem`s |
-| `Summarizer` implementations | `AI/LLMSummarizer.swift`, `AI/AppleSummarizer.swift`, `AI/Summarizer.swift` | Cloud AI, Apple on-device, keyword fallback |
-| AI clients | `AI/LLMSummarizer.swift` (`ClaudeClient`), `AI/OpenAICompatibleClient.swift` | Claude (streamed) and every other provider; shared retries |
+| `Summarizer` implementations | `AI/LLMSummarizer.swift`, `AI/AppleSummarizer.swift`, `AI/KeywordSummarizer.swift` | Cloud AI, Apple on-device, keyword fallback |
+| AI clients | `AI/ClaudeClient.swift`, `AI/OpenAICompatibleClient.swift`, `AI/LLMRetry.swift` | Claude (streamed) and every other provider; shared retries |
 | Model per scan step | `AI/ScanStep.swift`, `AppSettings.stepClient` | Claude's "Mixed": Haiku reads, Sonnet writes, Opus judges |
 | Provider catalogue | `AI/AIProviders.swift` | Providers, models, prices, countries, API details |
 | `KillerEngine` | `AI/KillerEngine.swift` | Idea generation, devil's advocate, evidence caps |
@@ -58,7 +58,7 @@ KillerIdea  – an AI business idea that survived the devil's advocate; updated 
 
 ## How data flows in one refresh
 ```
-Trigger: app opens (once a day), refresh button, or background refresh
+Trigger: the user pulls down and confirms (there is no automatic or background refresh)
    │
    ▼
 Fetch all enabled sources in parallel ──▶ remove duplicates and non-products
@@ -109,7 +109,7 @@ of demand evidence ─▶ **step 3** `reimagineBuild`: a 3-search web check of t
 - **Daily spending limit:** checked before the trend and idea steps (default $1.00).
 
 ## Testing seams
-- `DigestService.Dependencies` holds everything a refresh needs from outside (sources, AI, spending limit, consent, notifications). The app uses `.live`; unit tests pass stand-ins, so the whole refresh runs offline in `RefreshRoutineTests`.
+- `DigestService.Dependencies` holds everything a refresh needs from outside (sources, AI, spending limit, consent, topics). The app uses `.live`; unit tests pass stand-ins, so the whole refresh runs offline in `RefreshRoutineTests`.
 - `TestMode` (Debug builds only) seals the app for UI tests: in-memory database, separate UserDefaults suite (`AppSettings.defaults`, also applied to `@AppStorage` via `.defaultAppStorage`), separate Keychain service, fake sources and a scripted AI.
 
 ## Threading
@@ -118,4 +118,4 @@ of demand evidence ─▶ **step 3** `reimagineBuild`: a 3-search web check of t
 ## iCloud sync (12 Nov 2026)
 - The database syncs through SwiftData's CloudKit support to the user's private iCloud database (`IdeaScoutApp.openDatabase`; falls back to device-only, with a note in About & privacy, if iCloud can't be opened). iCloud needs every stored field to have a default, relationships to be optional (`Digest.themes`, `Theme.items`: read through `themeList`, `itemList`) and no unique fields.
 - Because iCloud can't enforce "one per key", `SyncHousekeeping` merges copies of the same idea, starred project or day's scan at launch, when the app returns, and when changes arrive.
-- `CloudSync` uses iCloud key-value storage for the shared settings, each device's recent AI spending (added together for the daily limit) and a "today's scan has started" note: an automatic scan waits 30 minutes for another device's. API keys and consents never sync. Tests never touch iCloud.
+- `CloudSync` uses iCloud key-value storage for the shared settings, each device's recent AI spending (added together for the daily limit). API keys and consents never sync. Tests never touch iCloud.

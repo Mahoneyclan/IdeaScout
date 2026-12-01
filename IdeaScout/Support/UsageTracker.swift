@@ -4,6 +4,7 @@
 // for every provider; each call is priced at the model actually used.
 
 import Foundation
+import os
 
 /// Records what each cloud AI call cost, from the token counts in its reply.
 /// Stored in UserDefaults as a small ledger of daily totals (Apple's on-device AI is free and not tracked), and shared
@@ -58,6 +59,12 @@ enum UsageTracker {
 
     /// UserDefaults key for the JSON ledger.
     private static let storageKey = "usage.ledger"
+    /// The day ("yyyy-MM-dd") the saved ledger was found unreadable. That day the daily limit counts as reached
+    /// (owner, 29 Nov 2026: be careful), so unknown spending never reads as $0.
+    static let unreadableDayKey = "usage.unreadableDay"
+    /// Where an unreadable ledger is kept, instead of being overwritten.
+    static let damagedLedgerKey = "usage.ledger.damaged"
+    private static let log = Logger(subsystem: "com.mahoney.IdeaScout", category: "Usage")
     /// Serialises read-modify-write of the ledger: replies can arrive from several AI calls at once.
     private static let lock = NSLock()
 
@@ -88,7 +95,10 @@ enum UsageTracker {
     ///   - extraDollars: Charges on top of tokens, such as web searches; needs `price`.
     static func record(response data: Data, feature: String, price: ModelPrice? = nil, on date: Date = .now,
                        extraDollars: Double = 0) {
-        guard var usage = parseUsage(data) else { return }
+        guard var usage = parseUsage(data) else {
+            log.notice("A reply for \(feature, privacy: .public) had no token counts; nothing was recorded")
+            return
+        }
         if let price {
             usage.dollars = price.cost(input: usage.input, output: usage.output, cacheWrite: usage.cacheWrite, cacheRead: usage.cacheRead)
                 + extraDollars
@@ -107,15 +117,50 @@ enum UsageTracker {
         CloudSync.combined(load(), others: CloudSync.otherLedgers(in: CloudSync.store))
     }
 
-    /// Reads the whole ledger. Returns an empty ledger if none is saved or it can't be decoded.
-    static func load() -> Ledger {
-        guard let data = AppSettings.defaults.data(forKey: storageKey) else { return [:] }
-        return (try? JSONDecoder().decode(Ledger.self, from: data)) ?? [:]
+    /// Reads the whole ledger. Returns an empty ledger if none is saved. A saved ledger that can't be read is kept
+    /// aside, and today is marked so the daily limit counts as reached (see `unreadableDayKey`).
+    /// - Parameters:
+    ///   - defaults: Where the ledger is stored; tests pass their own.
+    ///   - now: Today, for the unreadable mark.
+    /// - Returns: The ledger, or an empty one.
+    static func load(from defaults: UserDefaults = AppSettings.defaults, now: Date = .now) -> Ledger {
+        guard let data = defaults.data(forKey: storageKey) else { return [:] }
+        do {
+            return try JSONDecoder().decode(Ledger.self, from: data)
+        } catch {
+            log.error("Spending record unreadable: \(error.localizedDescription, privacy: .private)")
+            defaults.set(data, forKey: damagedLedgerKey)
+            defaults.removeObject(forKey: storageKey)
+            markUnreadable(in: defaults, now: now)
+            return [:]
+        }
+    }
+
+    /// Marks today as a day whose spending isn't fully known, so the daily limit counts as reached until tomorrow.
+    /// - Parameters:
+    ///   - defaults: Where the mark is stored; tests pass their own.
+    ///   - now: Today.
+    static func markUnreadable(in defaults: UserDefaults = AppSettings.defaults, now: Date = .now) {
+        defaults.set(dayKey(now), forKey: unreadableDayKey)
+    }
+
+    /// Whether today's spending isn't fully known (a record couldn't be read today).
+    /// - Parameters:
+    ///   - defaults: Where the mark is stored; tests pass their own.
+    ///   - now: Today.
+    /// - Returns: `true` if today is marked.
+    static func isUnreadableToday(in defaults: UserDefaults = AppSettings.defaults, now: Date = .now) -> Bool {
+        defaults.string(forKey: unreadableDayKey) == dayKey(now)
     }
 
     /// Writes the whole ledger. Callers must hold `lock`.
     private static func save(_ ledger: Ledger) {
-        if let data = try? JSONEncoder().encode(ledger) { AppSettings.defaults.set(data, forKey: storageKey) }
+        do {
+            AppSettings.defaults.set(try JSONEncoder().encode(ledger), forKey: storageKey)
+        } catch {
+            log.error("Spending record not saved: \(error.localizedDescription, privacy: .private)")
+            markUnreadable()   // the saved total is now behind, so be careful for the rest of today
+        }
     }
 
     /// Deletes all recorded spending (Settings → Reset cost tracker). Today's total, which the daily
@@ -123,6 +168,7 @@ enum UsageTracker {
     static func reset() {
         lock.lock(); defer { lock.unlock() }
         AppSettings.defaults.removeObject(forKey: storageKey)
+        AppSettings.defaults.removeObject(forKey: unreadableDayKey)   // the user chose to start again from $0
         CloudSync.publish(ledger: [:])
     }
 

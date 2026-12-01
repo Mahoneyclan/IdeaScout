@@ -144,7 +144,7 @@ struct IdeaKindTag: View {
     }
 
     /// The idea's kind and its wording.
-    static func kind(competitors: [Competitor], fillsGap: Bool) -> Kind {
+    nonisolated static func kind(competitors: [Competitor], fillsGap: Bool) -> Kind {
         let paid = FiveTests.paid(competitors)
         if let cheapest = paid.first {
             return .undercuts(paid.count == 1 ? "Undercuts \(cheapest.name) (\(FiveTests.money(cheapest.monthlyPrice))/mo)"

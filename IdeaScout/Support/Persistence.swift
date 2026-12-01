@@ -1,6 +1,6 @@
 // Persistence.swift
-// Saving the SwiftData database without failing silently. Every save goes through `saveOrReport`, which
-// logs a failure (without personal data) and returns a plain message the caller can show.
+// Saving and reading the SwiftData database without failing silently. Saves go through `saveOrReport`, reads that
+// matter through `fetchOrLog`; both log a failure (without personal data).
 
 import Foundation
 import SwiftData
@@ -24,6 +24,20 @@ extension ModelContext {
             // Privacy: the action name is public; the error text could include data, so it's private.
             Logger.persistence.error("Save failed (\(action, privacy: .public)): \(error.localizedDescription, privacy: .private)")
             return Self.failureMessage(for: action)
+        }
+    }
+
+    /// Reads from the database, logging a failure instead of hiding it.
+    /// - Parameters:
+    ///   - descriptor: What to fetch.
+    ///   - action: What the read is for, in plain words (logged).
+    /// - Returns: The results, or `nil` if the read failed, so the caller can choose a safe way on.
+    func fetchOrLog<T: PersistentModel>(_ descriptor: FetchDescriptor<T>, _ action: String) -> [T]? {
+        do {
+            return try fetch(descriptor)
+        } catch {
+            Logger.persistence.error("Fetch failed (\(action, privacy: .public)): \(error.localizedDescription, privacy: .private)")
+            return nil
         }
     }
 

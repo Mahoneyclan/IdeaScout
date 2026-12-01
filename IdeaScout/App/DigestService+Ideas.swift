@@ -12,9 +12,10 @@ extension DigestService {
     /// - Parameters:
     ///   - context: The database context.
     ///   - limit: How many to return.
-    /// - Returns: Up to `limit` ideas, highest leaderboard score first; empty if the fetch fails.
+    /// - Returns: Up to `limit` ideas, highest leaderboard score first; empty if the fetch fails (logged; the AI may
+    ///   then repeat an earlier idea, which the merge folds into the existing one).
     func topKillerIdeas(context: ModelContext, limit: Int) -> [KillerIdea] {
-        let all = (try? context.fetch(FetchDescriptor<KillerIdea>())) ?? []
+        let all = context.fetchOrLog(FetchDescriptor<KillerIdea>(), "earlier ideas") ?? []
         return Array(all.sorted(by: KillerIdea.ranksAbove).prefix(limit))
     }
 
@@ -32,12 +33,17 @@ extension DigestService {
     /// the day, and the new text replaces any kept improvement.
     /// Two results with the same title in one batch become one idea (the later one updates the earlier), because the
     /// key is unique and a second insert would silently replace the first.
-    func mergeKillerIdeas(_ results: [KillerEngine.Result], items: [FetchedItem], context: ModelContext) {
+    func mergeKillerIdeas(_ results: [KillerEngine.Result], items: [FetchedItem], area: String = "", context: ModelContext) {
         // Only the ideas these results can match are loaded, not the whole history.
         let keys = Array(Set(results.flatMap { r in
             [KillerIdea.key(for: r.candidate.title), KillerIdea.key(for: r.candidate.sameAs)].filter { !$0.isEmpty }
         }))
-        var all = (try? context.fetch(FetchDescriptor<KillerIdea>(predicate: #Predicate { keys.contains($0.key) }))) ?? []
+        // Without the earlier ideas, a returning idea would be inserted again and replace its history; skip instead.
+        guard var all = context.fetchOrLog(FetchDescriptor<KillerIdea>(predicate: #Predicate { keys.contains($0.key) }),
+                                           "matching earlier ideas") else {
+            lastError = "IdeaScout couldn't add today's ideas to your list. Today's trends are saved; please scan again."
+            return
+        }
         for result in results {
             let c = result.candidate, r = result.review
             let matchKey = KillerIdea.key(for: c.sameAs.isEmpty ? c.title : c.sameAs)
@@ -55,6 +61,7 @@ extension DigestService {
                 context.insert(idea)
                 all.append(idea)
             }
+            idea.area = area
             idea.pitch = c.pitch; idea.buyer = c.buyer; idea.pricing = c.pricing; idea.whyNow = c.whyNow
             idea.oneWeekTest = c.oneWeekTest; idea.replaces = c.replaces; idea.channel = c.channel
             idea.objection = r.objection; idea.competitors = r.competitors

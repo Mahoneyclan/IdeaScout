@@ -7,11 +7,12 @@ import Foundation
 extension DigestService {
     /// The enabled sources, in priority order. The user's pain points and other demand sources come first, then
     /// vibe-code and games, so an item they share with Show HN keeps the more specific label.
+    /// - Parameter area: The interest area being scanned (may be empty: any area).
     /// - Returns: One fetcher per source switched on in Settings.
-    static func enabledFetchers() -> [any ItemFetcher] {
+    static func enabledFetchers(area: String) -> [any ItemFetcher] {
         var fetchers: [any ItemFetcher] = []
         if AppSettings.isEnabled(.fieldNotes) { fetchers.append(FieldNotesFetcher(notes: AppSettings.fieldNotes)) }
-        let area = AppSettings.interestArea.trimmingCharacters(in: .whitespacesAndNewlines)
+        let area = area.trimmingCharacters(in: .whitespacesAndNewlines)
         if !area.isEmpty && AppSettings.isEnabled(.areaDiscussion) { fetchers.append(AreaDiscussionFetcher(area: area)) }
         // The interest area's words only reorder which apps and plugins are read; they're never sent to Apple or WordPress.org.
         let words = AreaFocus.words(in: area)

@@ -14,14 +14,14 @@ IdeaScout has **no server, no accounts, no analytics and no third-party code**. 
 | AI cost ledger | UserDefaults (JSON); the last 62 days also in iCloud key-value storage, one entry per device | As above. Token counts and dollar amounts only |
 | Tips ("Shout me a coffee") | Apple (StoreKit) | Consumables, finished after Apple verifies them; nothing stored by the app, nothing unlocked |
 
-Removing data: **Settings → About & privacy → Delete all my data** erases the database (one record at a time, so the deletions reach iCloud and the user's other devices), the iCloud key-value entries, settings, consents, every Keychain key, the cost ledger, cached downloads, pending notifications and the scheduled background refresh (`DigestService.deleteAllData`). Every step runs even if one fails; if any part of the database can't be deleted, the user is told to try again rather than shown a false success. Deleting the app removes everything except Keychain entries; those are cleared automatically on the next fresh install (`Keychain.prepareOnLaunch`).
+Removing data: **Settings → About & privacy → Delete all my data** erases the database (one record at a time, so the deletions reach iCloud and the user's other devices), the iCloud key-value entries, settings, consents, every Keychain key, the cost ledger, cached downloads and any notifications left by older versions (`DigestService.deleteAllData`). Every step runs even if one fails; if any part of the database can't be deleted, the user is told to try again rather than shown a false success. Deleting the app removes everything except Keychain entries; those are cleared automatically on the next fresh install (`Keychain.prepareOnLaunch`).
 
 ## What leaves the phone
 | Destination | What's sent | When |
 |---|---|---|
 | The chosen AI provider (Anthropic, OpenAI, Google, xAI, DeepSeek, Alibaba (US region), Z.ai, Moonshot, Xiaomi) | About me, interest area, pain points, the collected public items, a saved project's notes when asking for variants, and an idea's details when making its starter kit or improving it | Only after the user agrees on the consent screen **for that provider**. HTTPS directly to the provider, with the user's key |
 | Public sources (Hacker News/Algolia, GitHub, Apple App Store feeds, WordPress.org Plugins API and review feeds, AusTender, Atlassian Marketplace, Hugging Face; optionally DEV, Lobsters, itch.io, Steam) | Nothing personal: plain GET requests with an "IdeaScout" User-Agent | Each refresh |
-| Apple | Purchases (StoreKit) and notifications (local only) | As used |
+| Apple | Purchases (StoreKit) | As used |
 | Apple iCloud (the user's own account) | Scans, ideas, starred projects, the shared settings above and recent AI spending. Never API keys or consents | Continuously, when the user is signed in to iCloud. If iCloud can't be opened, the app works on the device only and says so in About & privacy |
 
 ## How it's protected
@@ -63,7 +63,7 @@ Removing data: **Settings → About & privacy → Delete all my data** erases th
 
 **Platform**
 - Privacy manifest (`PrivacyInfo.xcprivacy`): no tracking; "Other user content" for app functionality, not linked to identity; UserDefaults required-reason `CA92.1`.
-- Permissions: notifications only, requested when the user taps a button. Background fetch is used for the daily refresh. No entitlements file, no URL schemes, no web views.
+- Permissions: none are requested. Refreshes run only when the user pulls down and confirms; there is no background fetch. The only entitlements are for iCloud (database, key-value storage and its change notifications). No URL schemes, no web views.
 - Export compliance: standard HTTPS only (`ITSAppUsesNonExemptEncryption = NO`).
 - Test-only fakes (`Support/TestMode.swift`: stand-in sources, AI replies and a dummy key) are compiled only into Debug builds (`#if DEBUG`); a Release build uses the live services. Verified absent from the Release binary.
 
@@ -77,7 +77,6 @@ Removing data: **Settings → About & privacy → Delete all my data** erases th
 | Share sheet "Copy" of a prompt containing About me is a normal copy | Low | The user chooses to share; the app's own Copy button is local-only and expires |
 | The starter kit has only a Share button; its Copy is a normal copy that reaches the user's Mac and doesn't expire | Low | Owner's choice (10 Nov 2026), so kits reach Claude Code and Cursor on a Mac; the kit holds no About me or keys |
 | A Claude answer declined part-way (then served by a fallback model) isn't fully counted by the cost tracker | Low | Rare; same provider; the answering model's cost is counted |
-| Swift 5 language mode (strict Swift 6 concurrency checking off; 0 warnings today) | Low | Moving to Swift 6 strict concurrency is on the quality backlog |
 
 ## Reporting a problem
 Contact the developer at the support address listed in the app (Settings → About & privacy) and on the App Store page.

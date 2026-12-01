@@ -12,20 +12,29 @@ enum ReimagineStore {
     static let maxRuns = 10
     private static let log = Logger(subsystem: "com.mahoney.IdeaScout", category: "Reimagine")
 
-    /// Where the runs are saved. Tests may point it elsewhere.
+    /// Where the runs are saved. Tests may point it elsewhere. Unchecked by Swift: the app never changes it, and
+    /// the tests that do run one at a time (`UndercutServiceTests` is serialised).
     nonisolated(unsafe) static var fileURL: URL = {
         let folder = TestMode.isUITesting ? FileManager.default.temporaryDirectory
             : (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
         return folder.appendingPathComponent(TestMode.isUITesting ? "reimagine-runs-uitest.json" : "reimagine-runs.json")
     }()
 
-    /// The saved runs, newest first; empty if there are none or the file can't be read.
+    /// The saved runs, newest first; empty if there are none or the file can't be read. A file that can't be read is
+    /// moved aside (same name plus ".damaged") so the next save doesn't overwrite it.
     static func load() -> [Reimagine.Run] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }   // no file yet: nothing saved
         do {
             return try JSONDecoder().decode([Reimagine.Run].self, from: data)
         } catch {
             log.error("Couldn't read saved Reimagine runs: \(error.localizedDescription, privacy: .private)")
+            let aside = fileURL.appendingPathExtension("damaged")
+            do {
+                try? FileManager.default.removeItem(at: aside)   // an older damaged copy, if any, gives way to this one
+                try FileManager.default.moveItem(at: fileURL, to: aside)
+            } catch {
+                log.error("Couldn't keep the damaged Reimagine file: \(error.localizedDescription, privacy: .private)")
+            }
             return []
         }
     }
@@ -42,7 +51,11 @@ enum ReimagineStore {
     static func remove(_ id: UUID) { write(load().filter { $0.id != id }) }
 
     /// Removes every run ("Delete all my data").
-    static func deleteAll() { try? FileManager.default.removeItem(at: fileURL) }
+    static func deleteAll() {
+        // Missing files are fine here: there's nothing to delete.
+        try? FileManager.default.removeItem(at: fileURL)
+        try? FileManager.default.removeItem(at: fileURL.appendingPathExtension("damaged"))
+    }
 
     private static func write(_ runs: [Reimagine.Run]) {
         do {

@@ -186,7 +186,7 @@ enum IdeaImprover {
                                 "keep_features", "leave_out_features", "price_per_month_usd", "changes"]
 
     /// JSON Schema for the rewrite. Keep in sync with `parseRewrite` and the instructions.
-    static let rewriteSchema: [String: Any] = [
+    static var rewriteSchema: [String: Any] { [
         "type": "object",
         "properties": Dictionary(uniqueKeysWithValues: rewriteFields.map { field -> (String, Any) in
             switch field {
@@ -197,7 +197,7 @@ enum IdeaImprover {
         }),
         "required": rewriteFields,
         "additionalProperties": false,
-    ]
+    ] }
 
     /// Longest text kept for any field of a rewrite.
     static let maxFieldLength = 600

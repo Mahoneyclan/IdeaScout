@@ -73,6 +73,7 @@ final class TipStore {
                 }
             }
         }
+        // No tips from Apple (offline, or none set up) hides the Support section; nothing else depends on them.
         tips = Self.ordered((try? await shop.tips(Self.catalogue.map(\.id))) ?? [])
     }
 

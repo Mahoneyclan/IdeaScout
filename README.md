@@ -107,8 +107,8 @@ Sources are grouped as **demand** (complaints, your challenges, government spend
 - Claude requests use Anthropic's server-side fallback: if the chosen Claude model declines a request, Anthropic may answer with another Claude model. It's the same company, key and consent, never a different provider.
 - The trends are saved as soon as they're ready, before the idea step, so a later failure can't lose them.
 - A good digest is never replaced by a weaker one (Claude > Apple > keywords) on the same day; the failure is noted on the kept digest instead.
-- Background refreshes stop cleanly when iOS ends the app's background time.
-- **Works across your iPhone and iPad:** scans, ideas, starred projects, the main settings and AI spending sync through your own iCloud account. API keys stay on each device. An automatic scan waits if your other device has just started today's, so it isn't paid for twice.
+- Refreshes run only when you pull down on the Ideas tab and confirm the cost: never on opening the app or in the background.
+- **Works across your iPhone and iPad:** scans, ideas, starred projects, the main settings and AI spending sync through your own iCloud account. API keys stay on each device.
 - If the database can't save, the app shows a plain message instead of failing silently (the error is logged on the device, with details kept private).
 
 ## Secrets and configuration
@@ -152,21 +152,22 @@ xcodebuild -project IdeaScout.xcodeproj -scheme IdeaScout -destination 'id=<devi
 
 ```
 IdeaScout/
-  App/        IdeaScoutApp (entry point), DigestService (the refresh: fetch → select → AI → save),
+  App/        IdeaScoutApp (entry point), DigestService (the refresh: fetch → select → AI → save) and
+              DigestService+Steps (its steps),
               DigestService+Selection (which items reach the AI), DigestService+Ideas (merging ideas into
-              the leaderboard), DigestService+StarterKit (making a kit), DigestService+Housekeeping (delete all, starring and variant suggestions,
-              background refresh scheduling)
-  AI/         Summarizer protocol and prompts, LLMSummarizer (cloud AI, Claude client, retries),
+              the leaderboard), DigestService+StarterKit (making a kit), DigestService+Housekeeping (delete all, starring and variant suggestions)
+  AI/         Summarizer (protocol), Prompts, ThemeBuilder (drafts → ranked themes), KeywordSummarizer (fallbacks),
+              LLMSummarizer (cloud AI), ClaudeClient, LLMRetry (retries, HTTP errors, stream decoder),
               OpenAICompatibleClient (all other providers), AIProviders (provider and model catalogue),
               AppleSummarizer (on-device), KillerEngine (ideas and devil's advocate), StarterKit and
               StarterKitPrompts (the kit, its checks, and its wording for each coding tool)
   Sources/    SourceSupport (shared helpers), CommunityFetchers, CodeAndAIFetchers, MarketFetchers,
-              GamesFetchers, DemandFetchers (one file per source family)
+              GamesFetchers, DemandFetchers, MarketplaceFetchers (one file per source family)
   Models/     Values (sources, signals, items, scores) and StoredModels (SwiftData: Digest, Theme, Item, Idea) and KillerIdea
   Store/      TipStore (optional "Shout me a coffee" tips)
   Support/    AppSettings (+Costs: cost estimates), Keychain, UsageTracker (costs), Persistence (saving with error reporting),
               SecureClipboard (local-only, expiring copies), TestMode (sealed UI-test mode, active only
-              in Debug builds). Notifier (the "ideas are ready" notification) is in AppSettings.swift
+              in Debug builds)
   Views/      SwiftUI screens: tabs, Ideas, day view, Saved, Settings, welcome/consent, Support, About
   PrivacyInfo.xcprivacy, IdeaScout.storekit (test only, not shipped)
 IdeaScoutTests/    Unit tests (Swift Testing)
@@ -186,7 +187,7 @@ Still to do:
 - **Before App Store release (owner):** create the three coffee tips in App Store Connect; archive, TestFlight and submit.
 - **Reddit** as a source, once Reddit approves API access.
 - **Model list upkeep:** a future admin routine to update providers, models and prices automatically (today they're hand-maintained in `AI/AIProviders.swift`).
-- **Code quality backlog:** split the seven files over 300 lines; Swift 6 strict concurrency; typed JSON schemas for AI replies. The killer-idea leaderboard loads every saved idea to rank it, because its score is calculated rather than stored; that's fast at today's volumes (a few ideas a day), and storing the score would add a new database field.
+- **Code quality backlog:** split the files over 300 lines; typed JSON schemas for AI replies. The killer-idea leaderboard loads every saved idea to rank it, because its score is calculated rather than stored; that's fast at today's volumes (a few ideas a day), and storing the score would add a new database field.
 
 ## Licence
 

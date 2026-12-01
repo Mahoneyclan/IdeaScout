@@ -13,8 +13,8 @@ import SwiftData
 
 // MARK: - Stored models (SwiftData)
 
-/// One day's results: the themes and pain clusters built by one refresh. At most one per day; a
-/// later refresh replaces it (unless the new one is weaker, see DigestService.shouldReplace).
+/// One day's results for one interest area: the themes and pain clusters built by one refresh. At most one per day
+/// and area; a later refresh of the same area replaces it (unless the new one is weaker, see DigestService.shouldReplace).
 /// Deleting a digest deletes its themes and their items.
 @Model final class Digest {
     /// Start of the day the digest is for (used to find "today's" digest and to match ideas to days).
@@ -25,6 +25,9 @@ import SwiftData
     var summarizer: String = ""
     /// Notes about the refresh, shown to the user (source failures, limit reached, no ideas…).
     var warnings: [String] = []
+    /// The interest area this scan was for (one of the saved areas, or a "Try once" area). Empty for scans saved
+    /// before areas existed: they count as the first area's (`AppSettings.areaKey`).
+    var area: String = ""
     /// The day's themes, pain clusters and "Other projects". Deleted with the digest. Optional because iCloud sync
     /// requires it; read through `themeList`.
     @Relationship(deleteRule: .cascade, inverse: \Theme.digest) var themes: [Theme]? = []
@@ -81,6 +84,8 @@ import SwiftData
     var isCatchAll = false
     /// A cluster of complaints (one problem, one buyer) rather than a trend of things being built.
     var isPainCluster = false
+    /// A target from a two-layer scan (a job people pay a named tool for), stored as a pain cluster; new 30 Nov 2026.
+    var isTarget = false
     /// Pain clusters only: who has the problem.
     var buyer = ""
     /// Pain clusters only: what they do today instead.

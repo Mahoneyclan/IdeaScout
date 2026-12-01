@@ -1,6 +1,6 @@
 // IdeaScoutApp.swift
 // App entry point. Opens the SwiftData database, hands it to DigestService, injects the shared
-// services into SwiftUI, and wires up the daily background refresh.
+// services into SwiftUI, and tidies iCloud duplicates when the app comes to the front.
 
 import SwiftUI
 import SwiftData
@@ -60,15 +60,8 @@ struct IdeaScoutApp: App {
                 .task { await TipStore.shared.load() }
         }
         .modelContainer(container)
-        /// Each time the app goes to the background, ask iOS for the next daily refresh.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { DigestService.shared.scheduleBackgroundRefresh() }
             if phase == .active { SyncHousekeeping.mergeDuplicates(in: container.mainContext) }
-        }
-        /// Runs when iOS grants a background refresh. SwiftUI cancels this task when iOS ends the
-        /// background time; DigestService passes that cancellation on so the work stops cleanly.
-        .backgroundTask(.appRefresh(DigestService.backgroundTaskID)) {
-            await DigestService.shared.runBackgroundRefresh()
         }
     }
 }

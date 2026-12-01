@@ -1,17 +1,18 @@
 // DayView.swift
-// One day's results (DigestContentView), opened from History or the Ideas tab's status row: that day's
-// ideas, pain clusters, ranked trends with their projects, and the refresh's notes. Also the small
+// One scan's results (DigestContentView), opened from History or the Ideas tab's Latest scan: that scan's
+// ideas, pain clusters, ranked trends with their projects, and the scan's notes. Also the small
 // pieces it uses: score badges, score reasons and the project row with its star.
 
 import SwiftUI
 import SwiftData
 
-/// One day's digest: the ideas proposed that day, pain clusters and trends. Opened from History.
+/// One scan: the ideas it proposed (its area's, on its day), pain clusters and trends. Opened from History.
 struct DigestContentView: View {
-    /// The day to show.
+    /// The scan to show.
     let digest: Digest
-    /// All killer ideas, filtered to the ones proposed on this day.
+    /// All killer ideas, filtered to the ones this scan proposed.
     @Query private var killerIdeas: [KillerIdea]
+    @AppStorage(AppSettings.Keys.interestArea) private var firstArea = ""
     @Environment(\.modelContext) private var context
     @Environment(DigestService.self) private var service
     /// Starred projects, to show which rows are starred.
@@ -46,7 +47,7 @@ struct DigestContentView: View {
         let withItems = Theme.ranked(digest.themeList.filter { !$0.isPainCluster }, weights: weights).filter { !visibleItems($0).isEmpty }
         let themes = showBelowBar ? withItems : withItems.filter { $0.clears(qualityBar, weights: weights) }
         let hiddenCount = withItems.count - themes.count
-        let dayIdeas = KillerIdea.seen(on: digest.day, in: killerIdeas)
+        let dayIdeas = KillerIdea.proposed(by: digest, in: killerIdeas, firstArea: firstArea)
         List {
             if !gamesFilter && !dayIdeas.isEmpty {
                 Section {
@@ -54,7 +55,7 @@ struct DigestContentView: View {
                         NavigationLink { KillerIdeaDetailView(idea: idea) } label: { KillerIdeaCard(idea: idea) }
                     }
                 } header: {
-                    Label("Ideas from this day", systemImage: "flame")
+                    Label("Ideas from this scan", systemImage: "flame")
                 } footer: {
                     Text("Killer: at least \(qualityBar.formatted()) / 5. Almost there: just below. Scores are the latest.")
                 }
@@ -150,7 +151,7 @@ struct DigestContentView: View {
         .readableList()
         .overlay {
             if themes.isEmpty && gamesFilter && hiddenCount == 0 {
-                ContentUnavailableView("No games in this refresh", systemImage: "gamecontroller",
+                ContentUnavailableView("No games in this scan", systemImage: "gamecontroller",
                                        description: Text("Turn on the Games source in Settings, or switch the filter back to All."))
             }
         }

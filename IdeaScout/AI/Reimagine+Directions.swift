@@ -49,7 +49,7 @@ extension Reimagine {
     """ + Prompts.untrustedData
 
     /// JSON Schema for step 2. Keep in sync with `parseDirections` and the instructions.
-    static let directionsSchema: [String: Any] = [
+    static var directionsSchema: [String: Any] { [
         "type": "object",
         "properties": [
             "directions": [
@@ -69,7 +69,7 @@ extension Reimagine {
         ],
         "required": ["directions"],
         "additionalProperties": false,
-    ]
+    ] }
 
     /// The step 2 prompt: the builder, the app's profile and the numbered evidence.
     static func directionsPrompt(_ run: Run, tool: BuilderTool, appType: BuilderTool.AppType, interestArea: String) -> String {

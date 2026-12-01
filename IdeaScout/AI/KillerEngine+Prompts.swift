@@ -118,19 +118,19 @@ extension KillerEngine {
     }
 
     /// One competitor in a reply: name, cheapest comparable plan and its monthly price.
-    static let competitorSchema: [String: Any] = [
+    static var competitorSchema: [String: Any] { [
         "type": "object",
         "properties": ["name": ["type": "string"], "cheapest_plan": ["type": "string"], "price_per_month_usd": ["type": "number"],
                        "is_free": ["type": "boolean"]],
         "required": ["name", "cheapest_plan", "price_per_month_usd", "is_free"],
         "additionalProperties": false,
-    ]
+    ] }
 
     /// "one_off" or "subscription" (the `SalesModel` raw values).
-    static let salesModelSchema: [String: Any] = ["type": "string", "enum": SalesModel.allCases.map(\.rawValue)]
+    static var salesModelSchema: [String: Any] { ["type": "string", "enum": SalesModel.allCases.map(\.rawValue)] }
 
     /// JSON Schema for pass 1. Keep in sync with `parseCandidates` and the instructions.
-    static let candidateSchema: [String: Any] = [
+    static var candidateSchema: [String: Any] { [
         "type": "object",
         "properties": [
             "ideas": [
@@ -158,7 +158,7 @@ extension KillerEngine {
         ],
         "required": ["ideas"],
         "additionalProperties": false,
-    ]
+    ] }
 
     /// A competitor as the AI wrote it (field names match `competitorSchema`).
     struct CompetitorReply: Decodable {

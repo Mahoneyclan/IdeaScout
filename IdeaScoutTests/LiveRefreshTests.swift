@@ -45,7 +45,7 @@ struct LiveRefreshTests {
         live.set(1, .done("x"))
         live.set(2, .running)
         live.finish()
-        #expect(live.state(2) == .failed("stopped before it finished") && live.state(5) == .skipped("the refresh stopped early"))
+        #expect(live.state(2) == .failed("stopped before it finished") && live.state(5) == .skipped("the scan stopped early"))
         #expect(live.summary() == "Stopped at step 2: stopped before it finished")
         #expect(LiveRefresh.StepState.skipped("no ideas to check").line(running: "") == "Skipped: no ideas to check")
         #expect(DigestService.plainReason("Killer ideas skipped: daily spending limit reached.") == "daily spending limit reached")

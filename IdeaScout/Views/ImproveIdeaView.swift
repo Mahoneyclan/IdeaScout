@@ -50,10 +50,10 @@ struct ImproveIdeaView: View {
                 if idea.originalVersion != nil && !isRunning {
                     Button("Undo improvement", systemImage: "arrow.uturn.backward") {
                         service.undoImprovement(of: idea)
-                        announce("Original put back. The idea uses the version the daily refresh proposed.")
+                        announce("Original put back. The idea uses the version the scan proposed.")
                     }
                         .frame(minHeight: 44)
-                        .accessibilityHint("Puts back the idea as the daily refresh proposed it")
+                        .accessibilityHint("Puts back the idea as the scan proposed it")
                 }
             } footer: {
                 Text(cost == nil ? Self.needsAIText : Self.costNote)

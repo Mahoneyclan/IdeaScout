@@ -33,7 +33,8 @@ enum TestMode {
     /// Separate settings store, emptied at every test launch.
     static let defaultsSuite = "com.mahoney.IdeaScout.uitests"
     /// The test settings store (falls back to standard only if the suite can't be created, which doesn't happen in practice).
-    static let defaults = UserDefaults(suiteName: defaultsSuite) ?? .standard
+    /// Every instance for the same suite shares one store, so a fresh one each time is safe across tasks.
+    static var defaults: UserDefaults { UserDefaults(suiteName: defaultsSuite) ?? .standard }
     /// Separate Keychain area, emptied at every test launch.
     static let keychainService = "com.mahoney.IdeaScout.uitests"
 
@@ -60,7 +61,7 @@ enum TestMode {
     /// Refresh dependencies for test mode: two fake sources, and the scripted AI below.
     @MainActor static var dependencies: DigestService.Dependencies {
         DigestService.Dependencies(
-            makeFetchers: {
+            makeFetchers: { _ in
                 [FixedFetcher(kind: .painPoints, items: [sample("p1", .painPoints, "I wish there was a simple way to chase invoices")]),
                  FixedFetcher(kind: .appReviews, items: [sample("r1", .appReviews, "Too expensive for a one-person business")]),
                  FixedFetcher(kind: .github, items: [sample("g1", .github, "invoice bot"), sample("g2", .github, "roster helper")])]
@@ -73,7 +74,6 @@ enum TestMode {
             freeSummarizer: { KeywordSummarizer(topics: ["invoice"]) },
             isOverDailyCap: { false },
             needsConsent: { AppSettings.needsConsent },
-            notify: { _, _ in },
             priceChecker: {
                 AppSettings.hasConsent(.claude) && Keychain.get(.claudeAPIKey) != nil ? ScriptedClient() : nil
             },
@@ -106,7 +106,8 @@ enum TestMode {
         /// Counts devil's-advocate calls, so only a second refresh pauses for the screenshots.
         static let critiques = Counter()
 
-        /// A thread-safe counter for test mode.
+        /// A thread-safe counter for test mode (Debug builds only). Unchecked by Swift: every read and write takes
+        /// the lock inside.
         final class Counter: @unchecked Sendable {
             private let lock = NSLock()
             private var value = 0

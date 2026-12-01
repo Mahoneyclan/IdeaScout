@@ -14,8 +14,8 @@ enum StarterKitError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .busy: "A starter kit is already being made."
-        case .needsCloudAI: "Starter kits need a cloud AI (for example Claude or ChatGPT) with its API key, and your OK "
+        case .busy: "A build plan is already being made."
+        case .needsCloudAI: "Build plans need a cloud AI (for example Claude or ChatGPT) with its API key, and your OK "
             + "to share with it. See Settings → Advanced → AI & costs."
         }
     }
@@ -43,6 +43,6 @@ extension DigestService {
         idea.starterKit = try StarterKit.parse(data)
         idea.starterKitMadeAt = .now
         idea.starterKitModel = llm.client.model
-        if let message = container?.mainContext.saveOrReport("the starter kit") { lastError = message }
+        if let message = container?.mainContext.saveOrReport("the build plan") { lastError = message }
     }
 }

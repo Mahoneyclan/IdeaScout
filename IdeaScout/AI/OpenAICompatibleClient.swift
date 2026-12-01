@@ -88,7 +88,8 @@ struct OpenAICompatibleClient: LLMClient {
             body["response_format"] = ["type": "json_schema",
                                        "json_schema": ["name": "result", "strict": true, "schema": schema]]
         case .object, .prompt:
-            // The word "JSON" and the expected shape must be in the instructions.
+            // The word "JSON" and the expected shape must be in the instructions. The schema is a fixed dictionary,
+            // so turning it into text can't fail in practice.
             let schemaText = (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys]))
                 .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
             systemText += "\n\nReply with a single JSON object only, matching this JSON schema exactly:\n" + schemaText

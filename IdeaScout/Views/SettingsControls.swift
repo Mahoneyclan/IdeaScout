@@ -134,7 +134,7 @@ struct SourceToggle: View {
             Label {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(kind.label)
-                    Text(kind.signal.label + (count.map { " · \($0) in last refresh" } ?? ""))
+                    Text(kind.signal.label + (count.map { " · \($0) in last scan" } ?? ""))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } icon: {

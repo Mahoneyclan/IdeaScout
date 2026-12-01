@@ -1,14 +1,14 @@
 // StarterKitView.swift
-// The starter kit screen for one idea: make the kit (cost shown first), read it, and share it as a build prompt
-// worded for the AI coding tool chosen in Settings. Making it again asks first, because it's another paid AI request.
+// "Start building" for one idea (owner, 29 Nov 2026: "shape the initial prompt/loop"): make the build plan (the
+// starter kit; cost shown first), then the first slice, the build loop with its fix and next-slice prompts, and the
+// plan itself. The first prompt is worded for the coding tool chosen in Settings. Making it again asks first, because
+// it's another paid AI request.
 
 import SwiftUI
 import SwiftData
 
-/// Shows or makes the idea's starter kit.
+/// Shows or makes the idea's build plan (its starter kit).
 struct StarterKitView: View {
-    /// Shows "Copied" after the prompt is copied.
-    @State private var copied = false
     @Bindable var idea: KillerIdea
     @Environment(DigestService.self) private var service
     @AppStorage(AppSettings.Keys.starterKitTool) private var toolRaw = BuilderTool.claudeCode.rawValue
@@ -34,9 +34,10 @@ struct StarterKitView: View {
                 Section {
                     LabeledContent("Worded for", value: "\(tool.label) · \(choice.appType.label)")
                 } footer: {
-                    Text("Change what you'll build, or the tool, in Settings. A kit made for another kind of app may need "
+                    Text("Change what you'll build, or the tool, in Settings. A plan made for another kind of app may need "
                          + "making again.")
                 }
+                loopSections(kit)
                 kitSections(kit)
                 Section {
                     makeButton(title: "Make it again")
@@ -46,12 +47,12 @@ struct StarterKitView: View {
             } else {
                 Section {
                     Text("One AI request plans the first version of \(idea.title): a short spec, the screens, the data it "
-                         + "stores, a cheap stack for one person, what to leave out, and the first thing to build. Then "
-                         + "share it, worded for your AI coding tool.")
-                    makeButton(title: "Make starter kit")
+                         + "stores, a cheap stack for one person and what to leave out. Then you get the first prompt for "
+                         + "your AI coding tool and a loop to build it one small slice at a time.")
+                    makeButton(title: "Make build plan")
                 } footer: {
                     Text(cost == nil
-                         ? "Starter kits need a cloud AI with its API key. See Settings → Advanced → AI & costs."
+                         ? "Build plans need a cloud AI with its API key. See Settings → Advanced → AI & costs."
                          : "The cost is an upper guide and counts towards your daily AI spending limit.")
                 }
             }
@@ -67,22 +68,12 @@ struct StarterKitView: View {
             if let kit = idea.starterKit {
                 let prompt = StarterKitPrompts.shareText(kit, title: idea.title, tool: tool)
                 VStack(spacing: 6) {
-                    HStack {
-                        // Copy is the quickest route to the coding tool; Share is for sending it elsewhere.
-                        Button {
-                            SecureClipboard.copy(prompt)
-                            copied = true
-                        } label: {
-                            Label(copied ? "Copied" : "Copy prompt", systemImage: copied ? "checkmark" : "doc.on.doc")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
+                    // Share, not the app's own Copy: that is this-device-only, so it can't reach the Mac where most
+                    // coding tools run; the Share sheet's Copy, AirDrop and Notes can (owner, 30 Nov 2026).
+                    shareButton("Share first prompt", text: prompt)
                         .buttonStyle(.borderedProminent)
-                        ShareLink(item: prompt, subject: Text(idea.title)) {
-                            Label("Share…", systemImage: "square.and.arrow.up").frame(minHeight: 44)
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                    Text("Then paste it into \(tool.label) to start building.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Use Copy, AirDrop or Notes to get it to \(tool.label), then paste it in.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: Layout.buttonWidth)
                 .padding(.horizontal, 16)
@@ -91,13 +82,13 @@ struct StarterKitView: View {
                 .background(.bar)
             }
         }
-        .confirmationDialog("Make the starter kit again?", isPresented: $confirmAgain, titleVisibility: .visible) {
+        .confirmationDialog("Make the build plan again?", isPresented: $confirmAgain, titleVisibility: .visible) {
             Button("Make it again" + costText) { make() }
         } message: {
             Text(repeatMessage)
         }
         .onAppear { cost = AppSettings.starterKitCost() }
-        .navigationTitle("Starter kit")
+        .navigationTitle("Start building")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -106,7 +97,7 @@ struct StarterKitView: View {
         if isMaking {
             HStack(spacing: 12) {
                 ProgressView()
-                Text("Making your starter kit… this can take a minute.")
+                Text("Making your build plan… this can take a minute.")
             }
             .frame(minHeight: 44)
         } else {
@@ -122,7 +113,46 @@ struct StarterKitView: View {
         }
     }
 
-    /// The kit's contents, as plain text.
+    /// A Share button for one prompt. The prompts hold no keys or About me, so the Share sheet's normal Copy is fine.
+    private func shareButton(_ title: String, text: String) -> some View {
+        ShareLink(item: text, subject: Text(idea.title)) {
+            Label(title, systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44)
+        }
+    }
+
+    /// The first slice, the build loop with its fix prompt, and the next slices with their prompts.
+    @ViewBuilder private func loopSections(_ kit: StarterKit) -> some View {
+        Section("Build this first") {
+            Text(kit.firstSlice)
+            ForEach(Array(kit.doneWhen.enumerated()), id: \.offset) { _, text in Label(text, systemImage: "checkmark.circle") }
+        }
+        Section {
+            ForEach(Array(BuildLoop.steps(tool, choice.appType).enumerated()), id: \.offset) { index, step in
+                Label(step, systemImage: "\(index + 1).circle")
+            }
+            shareButton("Share fix prompt", text: BuildLoop.fixPrompt(choice.appType))
+                .buttonStyle(.bordered)
+        } header: {
+            Text("Your build loop")
+        } footer: {
+            Text("After pasting the fix prompt, describe what happened in your own words.")
+        }
+        if let next = kit.nextSlices, !next.isEmpty {
+            Section("Next slices") {
+                ForEach(Array(next.enumerated()), id: \.offset) { index, slice in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("\(index + 2). \(slice)")
+                        shareButton("Share prompt for slice \(index + 2)",
+                                    text: BuildLoop.nextSlicePrompt(slice, appType: choice.appType))
+                            .buttonStyle(.bordered)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+    }
+
+    /// The plan's contents, as plain text.
     @ViewBuilder private func kitSections(_ kit: StarterKit) -> some View {
         Section("What it is") { Text(kit.spec) }
         Section("Screens") {
@@ -159,10 +189,6 @@ struct StarterKitView: View {
                 ForEach(Array(kit.leaveOut.enumerated()), id: \.offset) { _, text in Label(text, systemImage: "minus.circle") }
             }
         }
-        Section("Build this first") {
-            Text(kit.firstSlice)
-            ForEach(Array(kit.doneWhen.enumerated()), id: \.offset) { _, text in Label(text, systemImage: "checkmark.circle") }
-        }
         if !kit.projectRules.isEmpty {
             Section("Rules for your AI coding tool") {
                 ForEach(Array(kit.projectRules.enumerated()), id: \.offset) { _, text in Text(text) }
@@ -174,7 +200,7 @@ struct StarterKitView: View {
     private var madeText: String {
         let date = idea.starterKitMadeAt.map { " on " + $0.formatted(date: .abbreviated, time: .omitted) } ?? ""
         let model = idea.starterKitModel.isEmpty ? "" : " with \(idea.starterKitModel)"
-        return "Made\(date)\(model). Making it again replaces this kit."
+        return "Made\(date)\(model). Making it again replaces this plan."
     }
 
     /// The repeat request's cost and today's spending against the daily limit.
@@ -182,7 +208,7 @@ struct StarterKitView: View {
         let spent = UsageTracker.summary().today.cost.formatted(.currency(code: "USD"))
         let limit = dailyCap > 0 ? " of \(dailyCap.formatted(.currency(code: "USD")))" : ""
         let price = cost.map { " (\(AppSettings.approximateCostText($0)))" } ?? ""
-        return "This makes another paid AI request\(price) and replaces the current kit. Spent today: \(spent)\(limit)."
+        return "This makes another paid AI request\(price) and replaces the current plan. Spent today: \(spent)\(limit)."
     }
 
     /// Makes the kit; errors show on screen. Runs in its own task, so leaving the screen doesn't waste a paid call.

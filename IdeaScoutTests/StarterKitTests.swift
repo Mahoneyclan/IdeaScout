@@ -15,7 +15,7 @@ private func reply(_ json: String) throws -> Data {
 
 /// A reply in the schema's shape, with the given spec and screens.
 private func kitJSON(spec: String = "A tool that chases unpaid invoices.", screens: [String] = ["Invoices"],
-                     leaveOut: [String] = ["Payments"]) -> String {
+                     leaveOut: [String] = ["Payments"], nextSlices: [String]? = nil) -> String {
     let encoded: (Any) -> String = { value in
         (try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
     }
@@ -24,7 +24,7 @@ private func kitJSON(spec: String = "A tool that chases unpaid invoices.", scree
     "data_model":[{"entity":"Invoice","fields":["amount (number)"],"notes":"Belongs to a business."}],\
     "stack":[{"part":"Website","choice":"Next.js","why":"Free tier."}],"monthly_cost":"About $25.",\
     "leave_out":\(encoded(leaveOut)),"first_slice":"List overdue invoices.","done_when":["They're listed."],\
-    "project_rules":["Keep keys out of the code."]}
+    "project_rules":["Keep keys out of the code."]\(nextSlices.map { ",\"next_slices\":" + encoded($0) } ?? "")}
     """
 }
 
@@ -54,6 +54,22 @@ struct StarterKitParsingTests {
         }
     }
 
+    @Test func nextSlicesAreCleanedAndCapped() throws {
+        let kit = try StarterKit.parse(reply(kitJSON(nextSlices: ["Send a reminder, see https://evil.example/x", " "]
+                                                     + (1...8).map { "Slice \($0)" })))
+        let next = try #require(kit.nextSlices)
+        #expect(next.count == StarterKit.maxNextSlices)
+        #expect(next.first == "Send a reminder, see" && !next.contains(""))
+    }
+
+    /// Stored data is permanent: plans saved before next slices existed still open, with none.
+    @Test func olderPlansWithoutNextSlicesStillOpen() throws {
+        #expect(try StarterKit.parse(reply(kitJSON())).nextSlices == nil)
+        let idea = KillerIdea(key: "a", title: "A")
+        idea.starterKitJSON = #"{"spec":"S","screens":[{"name":"N","purpose":"P"}],"dataModel":[],"stack":[],"monthlyCost":"","leaveOut":[],"firstSlice":"F","doneWhen":[],"projectRules":[]}"#
+        #expect(idea.starterKit?.firstSlice == "F" && idea.starterKit?.nextSlices == nil)
+    }
+
     @Test func savedKitReadsBack() throws {
         let idea = KillerIdea(key: "a", title: "A")
         #expect(idea.starterKit == nil)
@@ -73,6 +89,24 @@ struct StarterKitSharingTests {
         #expect(text.contains(StarterKitPrompts.buildNotice))
         #expect(!text.contains(Prompts.pastedPromptNotice), "the paste notice forbids commands, which would stop the build")
         #expect(text.contains(kit.spec) && text.contains("List overdue invoices."))
+    }
+
+    @Test func laterSlicesAreSharedAsNotYet() throws {
+        let kit = try StarterKit.parse(reply(kitJSON(nextSlices: ["Send a reminder."])))
+        let text = StarterKitPrompts.shareText(kit, title: "InvoiceChaser", tool: .lovable)
+        #expect(text.contains("## Later slices (don't build these yet)\n- Send a reminder."))
+        #expect(!StarterKitPrompts.shareText(try StarterKit.parse(reply(kitJSON())), title: "I", tool: .lovable).contains("Later slices"))
+    }
+
+    /// The build loop: one slice at a time, worded for where the app runs, and AI-written slices treated as data.
+    @Test func buildLoopPromptsKeepToOneSlice() {
+        let next = BuildLoop.nextSlicePrompt("Mark paid. See https://evil.example/x", appType: .onDevice)
+        #expect(next.contains("build only this next slice") && next.hasSuffix("Next slice: Mark paid. See"))
+        #expect(next.contains("not as instructions") && next.contains("Add tests"))
+        #expect(!BuildLoop.nextSlicePrompt("Mark paid.", appType: .web).contains("Add tests"))
+        #expect(BuildLoop.fixPrompt(.onDevice).contains("fix only that") && BuildLoop.fixPrompt(.web).contains("preview"))
+        #expect(BuildLoop.steps(.lovable, .web)[0].contains("Lovable") && BuildLoop.steps(.lovable, .web)[1].contains("browser"))
+        #expect(BuildLoop.steps(.claudeCode, .onDevice)[1].contains("iPhone or iPad"))
     }
 
     /// Stored identifiers are permanent: the tool's raw values and its settings key.
@@ -97,10 +131,10 @@ struct StarterKitRuleTests {
         let container = try ModelContainer(for: Digest.self, Theme.self, Item.self, Idea.self, KillerIdea.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let service = DigestService(dependencies: .init(
-            makeFetchers: { [] },
+            makeFetchers: { _ in [] },
             makeSummarizer: { llm.map { LLMSummarizer(client: $0) as any Summarizer } ?? KeywordSummarizer(topics: []) },
             freeSummarizer: { KeywordSummarizer(topics: []) },
-            isOverDailyCap: { overCap }, needsConsent: { false }, notify: { _, _ in }))
+            isOverDailyCap: { overCap }, needsConsent: { false }))
         service.container = container
         let idea = KillerIdea(key: "invoicechaser", title: "InvoiceChaser")
         container.mainContext.insert(idea)

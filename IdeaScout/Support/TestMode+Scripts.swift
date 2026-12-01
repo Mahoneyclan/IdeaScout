@@ -18,6 +18,8 @@ enum TestModeScripts {
         switch feature {
         case "Trends": trends
         case "Starter kit": starterKit
+        case "Shape idea": shapeChanges
+        case "Shape idea: critic": shapeVerdicts
         case "Improve idea": improved
         case "Killer ideas": ideas
         case "Reimagine directions": directions
@@ -69,7 +71,9 @@ enum TestModeScripts {
         return #"{"competitors":["# + found.joined(separator: ",") + "]}"
     }
 
-    private static let starterKit = #"{"spec":"An iPhone app that sends polite reminders for overdue invoices and keeps a 'who owes me' list for sole traders.","screens":[{"name":"Who owes me","purpose":"See overdue invoices, oldest first."},{"name":"Reminder","purpose":"Preview and send a friendly reminder."}],"data_model":[{"entity":"Invoice","fields":["client (text)","amount (number)","due date (date)"],"notes":"Stored on the phone."}],"stack":[{"part":"App","choice":"SwiftUI with SwiftData","why":"Free, and everything stays on the phone."}],"monthly_cost":"About $0.50 a customer for messages.","leave_out":["Payments: link to the invoice instead."],"first_slice":"Add invoices and list the overdue ones.","done_when":["Overdue invoices are listed, oldest first."],"project_rules":["Keep keys out of the code."]}"#
+    private static let shapeChanges = #"{"changes":[{"kind":"add_feature","text":"Snooze a reminder for a week","why":"Some clients promise to pay soon."},{"kind":"add_feature","text":"Team accounts","why":"Bigger firms have several staff."}]}"#
+    private static let shapeVerdicts = #"{"verdicts":[{"value":4,"complexity":2,"keep":true,"reason":"Cheap and saves awkward follow-ups."},{"value":2,"complexity":4,"keep":false,"reason":"Scope creep for sole traders."}]}"#
+    private static let starterKit = #"{"spec":"An iPhone app that sends polite reminders for overdue invoices and keeps a 'who owes me' list for sole traders.","screens":[{"name":"Who owes me","purpose":"See overdue invoices, oldest first."},{"name":"Reminder","purpose":"Preview and send a friendly reminder."}],"data_model":[{"entity":"Invoice","fields":["client (text)","amount (number)","due date (date)"],"notes":"Stored on the phone."}],"stack":[{"part":"App","choice":"SwiftUI with SwiftData","why":"Free, and everything stays on the phone."}],"monthly_cost":"About $0.50 a customer for messages.","leave_out":["Payments: link to the invoice instead."],"first_slice":"Add invoices and list the overdue ones.","done_when":["Overdue invoices are listed, oldest first."],"project_rules":["Keep keys out of the code."],"next_slices":["Preview and send a friendly reminder for one overdue invoice.","Mark an invoice paid so it leaves the list.","Remind again automatically after a week."]}"#
 
     private static let improved = #"{"pitch":"Polite invoice reminders for plumbers, sent from your phone.","buyer":"Sole-trader plumbers","pricing":"$7 a month","replaces":"Manual follow-up emails","channel":"Plumbers' association newsletter","why_now":"w","one_week_test":"t","one_job":"Chase overdue invoices","keep_features":["Reminders"],"leave_out_features":["Payroll"],"price_per_month_usd":7,"changes":"Narrowed to plumbers."}"#
 

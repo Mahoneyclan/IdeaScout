@@ -212,9 +212,9 @@ struct FiveTestsMergeTests {
         let container = try ModelContainer(for: Digest.self, Theme.self, Item.self, Idea.self, KillerIdea.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let service = DigestService(dependencies: .init(
-            makeFetchers: { [] }, makeSummarizer: { KeywordSummarizer(topics: []) },
+            makeFetchers: { _ in [] }, makeSummarizer: { KeywordSummarizer(topics: []) },
             freeSummarizer: { KeywordSummarizer(topics: []) }, isOverDailyCap: { false },
-            needsConsent: { false }, notify: { _, _ in }))
+            needsConsent: { false }))
         let older = KillerIdea(key: "invoicechaser", title: "InvoiceChaser")
         older.improvementJSON = "{}"; older.originalVersionJSON = "{}"; older.improvedAt = .now
         container.mainContext.insert(older)

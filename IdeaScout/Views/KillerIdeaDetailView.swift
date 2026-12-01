@@ -1,13 +1,13 @@
 // KillerIdeaDetailView.swift
 // The idea detail screen, the answer first (usability review, 17 Nov 2026): the pitch, why it's a killer idea (the
 // tests, price against competitors, the money, doubts), then the opportunity, one-week test and evidence, with
-// Improve and Dismiss at the bottom and the starter kit as the main action.
+// Improve and Dismiss at the bottom and "Start building" as the main action.
 
 import SwiftUI
 import SwiftData
 
 /// Everything about one idea: the opportunity, one-week test, devil's advocate, scores, evidence links,
-/// with a pinned "Starter kit" button. The bookmark in the toolbar saves it.
+/// with a pinned "Start building" button. The bookmark in the toolbar saves it.
 struct KillerIdeaDetailView: View {
     /// The idea shown; bindable so saving updates the screen.
     @Bindable var idea: KillerIdea
@@ -83,6 +83,13 @@ struct KillerIdeaDetailView: View {
             }
             Section {
                 NavigationLink {
+                    ShapeIdeaView(idea: idea)
+                } label: {
+                    Label(idea.shapeRun == nil ? "Shape this idea" : "Shape this idea: continue", systemImage: "wand.and.stars")
+                        .frame(minHeight: 44)
+                }
+                .accessibilityHint("Short rounds that grow and trim the idea before you build it")
+                NavigationLink {
                     ImproveIdeaView(idea: idea)
                 } label: {
                     Label(idea.improvedAt == nil ? "Improve this idea" : "Improve again or undo", systemImage: "arrow.up.circle")
@@ -94,7 +101,7 @@ struct KillerIdeaDetailView: View {
                         .frame(minHeight: 44)
                 }
             } footer: {
-                Text("Dismissed ideas are hidden from Ideas and come back only if a later refresh finds new evidence.")
+                Text("Dismissed ideas are hidden from Ideas and come back only if a later scan finds new evidence.")
             }
         }
         .readableList()
@@ -102,7 +109,7 @@ struct KillerIdeaDetailView: View {
             NavigationLink {
                 StarterKitView(idea: idea)
             } label: {
-                Label(idea.starterKit == nil ? "Starter kit" : "Open starter kit", systemImage: "hammer")
+                Label("Start building", systemImage: "hammer")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)

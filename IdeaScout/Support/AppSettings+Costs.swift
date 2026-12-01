@@ -120,6 +120,35 @@ extension AppSettings {
         return (estimatedImproveCost(price: stepPrice(.writing)) + estimatedImproveCost(price: stepPrice(.judging))) / 2
     }
 
+    /// Rough cost of one two-layer scan for one area: layer 1's searches, five targets' research searches, about
+    /// seven Haiku 5.5 calls (~$0.002 each at $0.10/$0.50 per million tokens), then the idea and devil's advocate
+    /// steps (the same part of `estimatedRefreshCost`, without the reading step) and the price check. An upper guide;
+    /// the blind test measures the real cost.
+    static func estimatedTwoLayerCost(price: ModelPrice, mixed: Bool = false, priceCheck: Bool = true) -> ClosedRange<Double> {
+        let searches = Double(TargetFinder.maxSearches + TargetFinder.maxTargets * TargetFinder.researchSearches)
+        let research = searches * PriceCheck.pricePerSearch + 0.02
+        let ideas = mixed ? 0.055 * (refreshPriceScale(stepPrice(.writing)) + refreshPriceScale(stepPrice(.judging)))
+                          : 0.11 * refreshPriceScale(price)
+        let check = priceCheck ? PriceCheck.estimatedCostPerScan : 0
+        return (research + ideas + check / 2)...((research + ideas) * 1.5 + check)
+    }
+
+    /// Rough cost of one "Shape this idea" round: the expander and the critic, each about 1,500 input tokens and
+    /// 2,000 output tokens (including thinking). An upper guide.
+    static func estimatedShapeRoundCost(price: ModelPrice) -> Double {
+        price.cost(input: 1_500, output: 2_000) * 2
+    }
+
+    /// The estimated cost of one shaping round with the current settings.
+    /// - Returns: The cost when a paid cloud AI is chosen, agreed to and has a key; `nil` when it can't run.
+    /// - Note: Reads the Keychain, so call it on demand rather than in every view update.
+    static func shapeRoundCost() -> Double? {
+        guard hasConsent(provider), let price = chosenModelPrice() else { return nil }
+        // With "Mixed", the expander writes on the writing model and the critic judges on the judging model.
+        guard usesMixedModels else { return estimatedShapeRoundCost(price: price) }
+        return (estimatedShapeRoundCost(price: stepPrice(.writing)) + estimatedShapeRoundCost(price: stepPrice(.judging))) / 2
+    }
+
     /// Upper cost guides for "Reimagine an app", step by step: `research` is steps 1 and 2 (the web research and
     /// format call, then the directions call on the writing model); `build` is step 3 for one direction (a short web
     /// check of the group, one idea and its review, priced at 0.6× a refresh's idea step, and one idea's price check).

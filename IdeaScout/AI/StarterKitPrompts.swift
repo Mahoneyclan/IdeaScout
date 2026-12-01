@@ -121,6 +121,7 @@ enum StarterKitPrompts {
     and passwords out of the code, check all input, test the payment and permission logic, keep files small). If \
     the request names an app the idea was found beside, one rule must be: design your own name, screens, icon, \
     text and code, never copy that app's, and check the licence before reusing anything from an open-source project.
+    - next_slices: 3 to 5 slices to build after the first, in order, each one sentence: a thin piece that works end     to end and can be tried on its own. Keep to the first version; nothing from leave_out.
 
     No links and no code.
     """ + Prompts.untrustedData
@@ -138,6 +139,8 @@ enum StarterKitPrompts {
         var offer = ""
         /// "Reimagine an app": the app the idea was found beside, so the kit says not to copy it; empty otherwise.
         var reimaginedApp = ""
+        /// The spec after "Shape this idea", when the builder shaped it; the plan then follows it.
+        var shaped: IdeaShaper.Spec?
 
         /// Copies the fields the kit needs from a saved idea.
         /// - Parameters:
@@ -150,6 +153,7 @@ enum StarterKitPrompts {
             channel = idea.channel; whyNow = idea.whyNow; oneWeekTest = idea.oneWeekTest; objection = idea.objection
             competitors = idea.competitors
             reimaginedApp = idea.undercutApp
+            if let run = idea.shapeRun, !run.rounds.isEmpty { shaped = run.spec }
             self.aboutMe = aboutMe
             self.tool = tool
             self.appType = appType
@@ -171,6 +175,12 @@ enum StarterKitPrompts {
         if !request.channel.isEmpty { lines.append("Where customers are found: \(request.channel)") }
         if !request.offer.isEmpty { lines += request.offer.split(separator: "\n").map(String.init) }
         if !request.reimaginedApp.isEmpty { lines.append("Found beside this app (don't copy it): \(request.reimaginedApp)") }
+        if let shaped = request.shaped {
+            lines.append("Shaped by the builder (follow this: plan exactly these features, handle these edge cases, leave these out):")
+            lines += ["One job: \(shaped.oneJob)", "Features:"] + shaped.features.map { "- \($0)" }
+            if !shaped.edgeCases.isEmpty { lines += ["Edge cases:"] + shaped.edgeCases.map { "- \($0)" } }
+            if !shaped.leftOut.isEmpty { lines += ["Leave out:"] + shaped.leftOut.map { "- \($0)" } }
+        }
         lines += ["Why now: \(request.whyNow)", "One-week demand test: \(request.oneWeekTest)",
                   "Strongest objection: \(request.objection)", "Known competitors: \(request.competitors)",
                   "About me: " + (request.aboutMe.isEmpty ? "(not provided)" : request.aboutMe)]
@@ -202,6 +212,9 @@ enum StarterKitPrompts {
         if !kit.projectRules.isEmpty { lines += ["", "## Project rules"] + kit.projectRules.map { "- \($0)" } }
         lines += ["", "## First slice", kit.firstSlice]
         if !kit.doneWhen.isEmpty { lines += ["Done when:"] + kit.doneWhen.map { "- \($0)" } }
+        if let next = kit.nextSlices, !next.isEmpty {
+            lines += ["", "## Later slices (don't build these yet)"] + next.map { "- \($0)" }
+        }
         return lines.joined(separator: "\n")
     }
 }

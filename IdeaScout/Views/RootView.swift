@@ -1,21 +1,18 @@
 // RootView.swift
-// The app's top level: four tabs (Ideas, History, Saved, Settings), the first-launch welcome screens and
-// the automatic refresh when the app opens. Also the History list.
+// The app's top level: three tabs (Ideas, Saved, Settings; History merged into Ideas, owner 30 Nov 2026) and the
+// first-launch welcome screens. Also "All scans", opened from the Ideas home. Opening the app never scans; the user taps Scan or pulls down on Ideas (owner, 29 Nov 2026).
 
 import SwiftUI
 import SwiftData
 
-/// The tab bar. Shows the welcome screens until they're finished, then starts the day's automatic refresh
-/// (which does nothing if today's digest already exists).
+/// The tab bar. Shows the welcome screens until they're finished.
 struct RootView: View {
-    @Environment(DigestService.self) private var service
     /// Whether the welcome screens are done.
     @AppStorage(AppSettings.Keys.onboarded) private var onboarded = false
 
     var body: some View {
         TabView {
-            Tab("Ideas", systemImage: "trophy") { LeaderboardView() }
-            Tab("History", systemImage: "calendar") { HistoryView() }
+            Tab("Ideas", systemImage: "magnifyingglass") { IdeasHomeView() }
             Tab("Saved", systemImage: "bookmark") { IdeasView() }
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
@@ -24,56 +21,55 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !onboarded && !AppSettings.isRunningTests }, set: { _ in })) {
             WelcomeView()
         }
-        // The first automatic refresh waits until the welcome screens are finished.
-        .task(id: onboarded) { if onboarded && !AppSettings.isRunningTests { await service.refresh(force: false) } }
     }
 }
 
-/// Every daily digest, newest first. Each row shows the day's best idea and pain clusters;
-/// tapping a day shows its ideas, pain clusters and trends.
-struct HistoryView: View {
-    @Environment(DigestService.self) private var service
+/// "All scans": every scan, newest first, named by area and date. Each row shows the scan's best idea and pain
+/// clusters; tapping one opens its results page. It never scans (flow review, 29 Nov 2026).
+struct AllScansView: View {
     @Query(sort: \Digest.day, order: .reverse) private var digests: [Digest]
     /// All killer ideas, to find each day's best.
     @Query private var ideas: [KillerIdea]
-    @AppStorage(AppSettings.Keys.trendWindowDays) private var windowDays = AppSettings.defaultTrendWindowDays
+    @AppStorage(AppSettings.Keys.interestArea) private var firstArea = ""
 
     var body: some View {
-        NavigationStack {
-            List(digests) { digest in
-                NavigationLink {
-                    DigestContentView(digest: digest)
-                        .navigationTitle(digest.day.formatted(date: .abbreviated, time: .omitted))
-                        .navigationSubtitle("Trends from the \(windowDays) days before")
-                } label: {
-                    HistoryRow(digest: digest, best: KillerIdea.seen(on: digest.day, in: ideas).first)
-                }
+        List(digests) { digest in
+            let name = AppSettings.areaName(digest.area, firstArea: firstArea)
+            NavigationLink {
+                ScanResultsView(digest: digest)
+            } label: {
+                HistoryRow(digest: digest, area: name,
+                           best: KillerIdea.proposed(by: digest, in: ideas, firstArea: firstArea).first)
             }
-            .overlay {
-                if digests.isEmpty {
-                    ContentUnavailableView("No refreshes yet", systemImage: "calendar",
-                                           description: Text("Pull down on the Ideas tab to find today's ideas. Each day's ideas, common complaints and trends then appear here."))
-                }
-            }
-            .readableList()
-            .navigationTitle("History")
-            .pullToRefresh()
         }
+        .overlay {
+            if digests.isEmpty {
+                ContentUnavailableView("No scans yet", systemImage: "calendar",
+                                       description: Text("Scan an area on the Ideas tab. Each scan's ideas, common complaints and trends then appear here."))
+            }
+        }
+        .readableList()
+        .navigationTitle("All scans")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-/// One day in History: the date ("Today" for today), its best idea with Killer/Almost there, and its
-/// pain clusters (or its top trends when there are none).
+/// One scan in History: its area and date ("Dog groomers · 29 Nov", or "· Today"), its best idea with Killer/Almost
+/// there, and its pain clusters (or its top trends when there are none).
 struct HistoryRow: View {
-    /// The day to summarise.
+    /// The scan to summarise.
     let digest: Digest
+    /// The scan's area as shown ("Any area" when none).
+    let area: String
     /// The best idea proposed that day, if any.
     let best: KillerIdea?
 
     var body: some View {
         let clusters = digest.sortedThemes.filter(\.isPainCluster)
         VStack(alignment: .leading, spacing: 4) {
-            Text(Calendar.current.isDateInToday(digest.day) ? "Today" : digest.day.formatted(date: .complete, time: .omitted))
+            Text(area + " · " + (Calendar.current.isDateInToday(digest.day)
+                                 ? "Today " + digest.createdAt.formatted(date: .omitted, time: .shortened)
+                                 : digest.day.formatted(.dateTime.day().month(.abbreviated).year())))
                 .font(.headline)
             if let best {
                 HStack(alignment: .firstTextBaseline) {

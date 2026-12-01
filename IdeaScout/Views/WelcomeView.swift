@@ -52,7 +52,7 @@ struct WelcomeView: View {
             Image(systemName: "lightbulb.max.fill").font(.system(size: 64)).foregroundStyle(.indigo)
                 .accessibilityHidden(true)
             Text("Welcome to IdeaScout").font(.largeTitle.bold()).multilineTextAlignment(.center)
-            Text("IdeaScout finds app ideas in your area that you can build yourself with an AI coding tool and sell for a quarter of what competitors charge, or less. A devil's advocate (a second, sceptical AI) tries to knock down every idea first, and each one comes with a starter kit to build it. IdeaScout is free; you pay your AI provider directly for what you use.")
+            Text("IdeaScout finds app ideas in your area that you can build yourself with an AI coding tool and sell for a quarter of what competitors charge, or less. A devil's advocate (a second, sceptical AI) tries to knock down every idea first, and each one comes with a first prompt and a build plan to start building it. IdeaScout is free; you pay your AI provider directly for what you use.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Spacer()
             primary("Continue") { page = 1 }
@@ -198,7 +198,7 @@ struct ConsentView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("To make your daily ideas, IdeaScout sends the following to **\(provider.label)**, a company based in **\(provider.country)**:")
+                    Text("To make your ideas, IdeaScout sends the following to **\(provider.label)**, a company based in **\(provider.country)**:")
                     Label("Your About me, interest area and pain points", systemImage: "person.text.rectangle")
                     Label("Public posts and listings IdeaScout collected (e.g. Hacker News, App Store reviews, government contracts)", systemImage: "doc.text")
                     Label("Your saved project notes, when you ask for variant suggestions", systemImage: "note.text")

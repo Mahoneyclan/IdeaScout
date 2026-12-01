@@ -43,6 +43,9 @@ struct StarterKit: Codable, Equatable, Sendable {
     var doneWhen: [String]
     /// Rules for the AI coding tool to follow throughout the build.
     var projectRules: [String]
+    /// The slices to build after the first, in order, one sentence each ("Start building", 29 Nov 2026). Optional:
+    /// kits saved before it have none.
+    var nextSlices: [String]?
 
     // MARK: - Limits (AI output is untrusted, so every list and text is capped)
 
@@ -52,11 +55,12 @@ struct StarterKit: Codable, Equatable, Sendable {
     static let maxStackParts = 8
     static let maxListItems = 10
     static let maxDoneWhen = 6
+    static let maxNextSlices = 5
 
     // MARK: - Schema and parsing
 
     /// JSON Schema for the reply. Keep in sync with `parse` and `StarterKitPrompts.instructions`.
-    static let schema: [String: Any] = [
+    static var schema: [String: Any] { [
         "type": "object",
         "properties": [
             "spec": ["type": "string"],
@@ -74,14 +78,15 @@ struct StarterKit: Codable, Equatable, Sendable {
             "first_slice": ["type": "string"],
             "done_when": ["type": "array", "items": ["type": "string"]],
             "project_rules": ["type": "array", "items": ["type": "string"]],
+            "next_slices": ["type": "array", "items": ["type": "string"]],
         ] as [String: Any],
         "required": requiredFields,
         "additionalProperties": false,
-    ]
+    ] }
 
     /// The top-level fields the reply must have (also checked by the tests against the instructions).
     static let requiredFields = ["spec", "screens", "data_model", "stack", "monthly_cost", "leave_out", "first_slice",
-                                 "done_when", "project_rules"]
+                                 "done_when", "project_rules", "next_slices"]
 
     /// A schema object whose properties are all strings.
     private static func object(_ names: [String]) -> [String: Any] {
@@ -105,6 +110,8 @@ struct StarterKit: Codable, Equatable, Sendable {
             let data_model: [E]
             let stack: [P]
             let leave_out, done_when, project_rules: [String]
+            /// Optional when reading, so a reply without it still gives a kit (it then has no later slices).
+            let next_slices: [String]?
         }
         let w = try JSONDecoder().decode(Wire.self, from: try LLMSummarizer.extractJSON(data))
         let kit = StarterKit(
@@ -112,8 +119,8 @@ struct StarterKit: Codable, Equatable, Sendable {
             dataModel: w.data_model.map { Entity(name: $0.entity, fields: $0.fields, notes: $0.notes) },
             stack: w.stack.map { StackPart(part: $0.part, choice: $0.choice, why: $0.why) },
             monthlyCost: w.monthly_cost, leaveOut: w.leave_out, firstSlice: w.first_slice, doneWhen: w.done_when,
-            projectRules: w.project_rules).sanitised()
-        guard !kit.spec.isEmpty, !kit.screens.isEmpty else { throw SummarizerError.badResponse("the starter kit was empty") }
+            projectRules: w.project_rules, nextSlices: w.next_slices).sanitised()
+        guard !kit.spec.isEmpty, !kit.screens.isEmpty else { throw SummarizerError.badResponse("the build plan was empty") }
         return kit
     }
 
@@ -134,7 +141,8 @@ struct StarterKit: Codable, Equatable, Sendable {
             leaveOut: Self.list(leaveOut, max: Self.maxListItems, length: 160),
             firstSlice: c(firstSlice, 500),
             doneWhen: Self.list(doneWhen, max: Self.maxDoneWhen, length: 160),
-            projectRules: Self.list(projectRules, max: Self.maxListItems, length: 200))
+            projectRules: Self.list(projectRules, max: Self.maxListItems, length: 200),
+            nextSlices: nextSlices.map { Self.list($0, max: Self.maxNextSlices, length: 300) })
     }
 
     /// Security: the kit is shared into AI coding tools that can open links, so links are removed rather than
@@ -163,6 +171,7 @@ extension KillerIdea {
             return try? JSONDecoder().decode(StarterKit.self, from: Data(starterKitJSON.utf8))
         }
         set {
+            // Encoding a kit of plain text can't fail in practice; if it did, no kit would be stored.
             starterKitJSON = newValue.flatMap { try? JSONEncoder().encode($0) }.flatMap { String(data: $0, encoding: .utf8) } ?? ""
         }
     }

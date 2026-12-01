@@ -28,7 +28,8 @@ enum SyncHousekeeping {
     /// The same idea from two devices: keeps the copy updated most recently and folds in the other's history, its
     /// Saved state and its starter kit.
     static func mergeIdeas(in context: ModelContext) -> Int {
-        let all = (try? context.fetch(FetchDescriptor<KillerIdea>())) ?? []
+        // A failed read merges nothing this time; the merge runs again when the app comes back or changes arrive.
+        let all = context.fetchOrLog(FetchDescriptor<KillerIdea>(), "synced ideas") ?? []
         var removed = 0
         for copies in Dictionary(grouping: all, by: \.key).values where copies.count > 1 {
             let ordered = copies.sorted { $0.lastSeen > $1.lastSeen }
@@ -53,7 +54,8 @@ enum SyncHousekeeping {
 
     /// The same starred project from two devices: keeps the first starred, with any notes and suggestions.
     static func mergeStarred(in context: ModelContext) -> Int {
-        let all = (try? context.fetch(FetchDescriptor<Idea>())) ?? []
+        // A failed read merges nothing this time; the merge runs again when the app comes back or changes arrive.
+        let all = context.fetchOrLog(FetchDescriptor<Idea>(), "synced starred projects") ?? []
         var removed = 0
         for copies in Dictionary(grouping: all, by: \.key).values where copies.count > 1 {
             let ordered = copies.sorted { $0.starredAt < $1.starredAt }
@@ -68,12 +70,16 @@ enum SyncHousekeeping {
         return removed
     }
 
-    /// Two scans for the same day: keeps the better one (the usual rule: a cloud AI's beats a weaker one), and the
-    /// later of two equally good. Deleting a scan deletes its trends and posts.
+    /// Two scans for the same day and interest area: keeps the better one (the usual rule: a cloud AI's beats a weaker
+    /// one), and the later of two equally good. Scans of different areas are both kept. Deleting a scan deletes its
+    /// trends and posts.
     static func mergeScans(in context: ModelContext) -> Int {
-        let all = (try? context.fetch(FetchDescriptor<Digest>())) ?? []
+        // A failed read merges nothing this time; the merge runs again when the app comes back or changes arrive.
+        let all = context.fetchOrLog(FetchDescriptor<Digest>(), "synced scans") ?? []
+        let firstArea = AppSettings.interestArea
         var removed = 0
-        for copies in Dictionary(grouping: all, by: \.day).values where copies.count > 1 {
+        let groups = Dictionary(grouping: all) { ScanGroup(day: $0.day, area: AppSettings.areaKey($0.area, firstArea: firstArea)) }
+        for copies in groups.values where copies.count > 1 {
             let ordered = copies.sorted {
                 let a = DigestService.quality($0.summarizer), b = DigestService.quality($1.summarizer)
                 return a != b ? a > b : $0.createdAt > $1.createdAt
@@ -85,4 +91,10 @@ enum SyncHousekeeping {
         }
         return removed
     }
+}
+
+/// A day and an interest area: scans with the same pair are copies of one scan.
+private struct ScanGroup: Hashable {
+    var day: Date
+    var area: String
 }

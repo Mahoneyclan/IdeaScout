@@ -159,10 +159,10 @@ struct ImproveServiceTests {
         let container = try ModelContainer(for: Digest.self, Theme.self, Item.self, Idea.self, KillerIdea.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let service = DigestService(dependencies: .init(
-            makeFetchers: { [] },
+            makeFetchers: { _ in [] },
             makeSummarizer: { llm.map { LLMSummarizer(client: $0) as any Summarizer } ?? KeywordSummarizer(topics: []) },
             freeSummarizer: { KeywordSummarizer(topics: []) },
-            isOverDailyCap: { overCap }, needsConsent: { false }, notify: { _, _ in }))
+            isOverDailyCap: { overCap }, needsConsent: { false }))
         service.container = container
         let idea = KillerIdea(key: "invoicechaser", title: "InvoiceChaser")
         version(3).apply(to: idea)

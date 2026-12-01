@@ -153,20 +153,31 @@ struct AreaDiscussionFetcher: ItemFetcher {
     /// - Parameters:
     ///   - area: The interest area.
     ///   - since: Start of the window.
+    ///   - hits: How many results to ask for.
     /// - Returns: The Algolia search address.
-    static func searchURL(area: String, since: Date) -> URL {
+    static func searchURL(area: String, since: Date, hits: Int = Self.hits) -> URL {
         HackerNewsFetcher.searchURL(tags: "(story,comment)", query: TextCleaner.clean(area, max: 100), since: since, hits: hits)
     }
 
-    /// One search for the interest area.
+    /// One search per interest area: a combined area ("Dog groomers + Cafés", from "Scan all my areas") gets one
+    /// search for each, sharing the hits, because one search for every word together finds almost nothing.
     /// - Parameters:
     ///   - since: Start of the look-back window (the longer complaints window).
     ///   - topics: The user's topics (not used by this source).
-    /// - Returns: Up to `hits` stories and comments, each comment cut to the part around the area's words.
-    /// - Throws: Network, HTTP or decoding errors.
+    /// - Returns: Up to `hits` stories and comments in all, each comment cut to the part around its area's words.
+    /// - Throws: The first network, HTTP or decoding error, only if every search failed and nothing was found.
     func fetch(since: Date, topics: [String]) async throws -> [FetchedItem] {
-        let data = try await HTTP.get(Self.searchURL(area: area, since: since))
-        return try HackerNewsFetcher.parse(data, as: .areaDiscussion, around: AreaFocus.words(in: area))
+        let parts = AppSettings.areaParts(area)
+        var results: [FetchedItem] = []
+        var firstError: Error?
+        for part in parts {
+            do {
+                let data = try await HTTP.get(Self.searchURL(area: part, since: since, hits: Self.hits / max(parts.count, 1)))
+                results += try HackerNewsFetcher.parse(data, as: .areaDiscussion, around: AreaFocus.words(in: part))
+            } catch { firstError = firstError ?? error }
+        }
+        if results.isEmpty, let firstError { throw firstError }
+        return results
     }
 }
 

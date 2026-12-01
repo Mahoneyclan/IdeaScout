@@ -25,11 +25,13 @@ enum CloudSync {
     /// iCloud key-value storage, or `nil` when sync is off.
     static var store: KeyValueStore? { isEnabled ? NSUbiquitousKeyValueStore.default : nil }
     /// Set at launch when the database couldn't be opened with iCloud and is working on this device only.
+    /// Unchecked by Swift: written once, on the main thread, before any screen or task reads it.
     nonisolated(unsafe) static var databaseSyncFailed = false
 
     /// The settings shared between devices (all text). Everything else, consents included, stays per device.
     static let syncedSettings = [AppSettings.Keys.aboutMe, AppSettings.Keys.interestArea, AppSettings.Keys.fieldNotes,
-                                 AppSettings.Keys.starterKitTool, AppSettings.Keys.appType]
+                                 AppSettings.Keys.starterKitTool, AppSettings.Keys.appType,
+                                 AppSettings.extraInterestAreasKey]
 
     /// A random ID for this device (not synced), to tell its spending and scans from the other devices'.
     static var deviceID: String {
@@ -91,15 +93,30 @@ enum CloudSync {
         guard let store else { return }
         let oldest = UsageTracker.dayKey(now.addingTimeInterval(-Double(sharedLedgerDays) * 86_400))
         let recent = ledger.filter { $0.key >= oldest }
+        // Encoding a dictionary of numbers can't fail in practice; if it did, the last shared copy stays.
         if let data = try? JSONEncoder().encode(recent) { store.set(data, forKey: ledgerPrefix + deviceID) }
     }
 
-    /// The other devices' spending.
-    static func otherLedgers(in store: KeyValueStore?, excluding id: String = deviceID) -> [UsageTracker.Ledger] {
+    /// The other devices' spending. A copy that can't be read is removed (that device publishes a fresh one with its
+    /// next AI call) and `onUnreadable` runs, so unknown spending never counts as $0.
+    /// - Parameters:
+    ///   - store: iCloud key-value storage, or a stand-in.
+    ///   - id: This device, left out.
+    ///   - onUnreadable: Runs once per unreadable copy; the app marks today as over the limit.
+    /// - Returns: The other devices' ledgers that could be read.
+    static func otherLedgers(in store: KeyValueStore?, excluding id: String = deviceID,
+                             onUnreadable: () -> Void = { UsageTracker.markUnreadable() }) -> [UsageTracker.Ledger] {
         guard let store else { return [] }
         return store.dictionaryRepresentation
             .filter { $0.key.hasPrefix(ledgerPrefix) && $0.key != ledgerPrefix + id }
-            .compactMap { ($0.value as? Data).flatMap { try? JSONDecoder().decode(UsageTracker.Ledger.self, from: $0) } }
+            .compactMap { key, value in
+                if let data = value as? Data, let ledger = try? JSONDecoder().decode(UsageTracker.Ledger.self, from: data) {
+                    return ledger
+                }
+                store.removeObject(forKey: key)
+                onUnreadable()
+                return nil
+            }
     }
 
     /// This device's ledger plus the others', added day by day and feature by feature.
@@ -113,38 +130,6 @@ enum CloudSync {
             }
         }
         return total
-    }
-
-    // MARK: - Today's scan
-
-    /// Who started today's scan, and when.
-    struct ScanNote: Codable, Equatable {
-        var day: String
-        var deviceID: String
-        var startedAt: Date
-    }
-
-    static let scanKey = "scan.started"
-    /// A scan started on another device this long ago or less is treated as still running.
-    static let scanRunningFor: TimeInterval = 30 * 60
-
-    /// Notes that this device has started today's scan.
-    static func noteScanStarted(in store: KeyValueStore? = store, now: Date = .now) {
-        guard let store else { return }
-        let note = ScanNote(day: UsageTracker.dayKey(now), deviceID: deviceID, startedAt: now)
-        if let data = try? JSONEncoder().encode(note) { store.set(data, forKey: scanKey) }
-    }
-
-    /// The last scan note, if any.
-    static func scanNote(in store: KeyValueStore? = store) -> ScanNote? {
-        (store?.object(forKey: scanKey) as? Data).flatMap { try? JSONDecoder().decode(ScanNote.self, from: $0) }
-    }
-
-    /// Whether another device started today's scan in the last half hour, so an automatic scan here should wait for
-    /// its results to arrive instead of paying for a second one.
-    static func otherDeviceIsScanning(_ note: ScanNote?, deviceID: String = deviceID, now: Date = .now) -> Bool {
-        guard let note, note.deviceID != deviceID, note.day == UsageTracker.dayKey(now) else { return false }
-        return now.timeIntervalSince(note.startedAt) <= scanRunningFor
     }
 
     // MARK: - Delete all my data

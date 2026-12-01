@@ -16,7 +16,7 @@ struct RefreshChecklist: View {
             Section {
                 steps
             } header: {
-                Text("Today's refresh")
+                Text("This scan")
             } footer: {
                 Text("Usually takes 2–4 minutes. Keep the app open.")
             }
@@ -56,7 +56,7 @@ private struct StepRow: View {
     @ScaledMetric private var iconSize = 22.0
 
     private var state: LiveRefresh.StepState { live.state(number) }
-    private var name: String { LiveRefresh.stepNames[number - 1] }
+    private var name: String { live.names[number - 1] }
 
     var body: some View {
         if hasDetail {
@@ -71,7 +71,7 @@ private struct StepRow: View {
             icon.frame(width: iconSize)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.body.weight(state == .running ? .semibold : .regular))
-                Text(state.line(running: LiveRefresh.runningLines[number - 1]))
+                Text(state.line(running: live.runningLines[number - 1]))
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
             }
         }
@@ -92,8 +92,8 @@ private struct StepRow: View {
 
     private var hasDetail: Bool {
         switch number {
-        case 1: !live.sources.isEmpty
-        case 2: !live.painClusters.isEmpty || !live.trends.isEmpty
+        case 1: live.twoLayer ? !live.targets.isEmpty : !live.sources.isEmpty
+        case 2: live.twoLayer ? !live.targets.isEmpty : (!live.painClusters.isEmpty || !live.trends.isEmpty)
         case 3, 4: !live.drafts.isEmpty && state != .waiting
         default: false
         }
@@ -101,6 +101,8 @@ private struct StepRow: View {
 
     @ViewBuilder private var detail: some View {
         switch number {
+        case 1 where live.twoLayer, 2 where live.twoLayer:
+            ForEach(Array(live.targets.enumerated()), id: \.offset) { _, line in Label(line, systemImage: "scope") }
         case 1:
             ForEach(Array(live.sources.enumerated()), id: \.offset) { _, source in
                 LabeledContent(source.label, value: "\(source.count)")

@@ -76,6 +76,8 @@ import SwiftData
     /// The app the user named in "Reimagine an app" (first "Undercut an app", 13 Nov 2026; the stored name is
     /// permanent); empty for ideas from a daily scan. A later scan proposing the same idea leaves it set.
     var undercutApp: String = ""
+    /// The interest area of the latest scan that proposed it; empty for older ideas and for "Reimagine an app".
+    var area: String = ""
     /// The starter kit as JSON (see `StarterKit` and `starterKit`), or empty when none has been made.
     var starterKitJSON: String = ""
     /// When the starter kit was made.
@@ -84,6 +86,8 @@ import SwiftData
     var starterKitModel: String = ""
     /// The last "Improve this idea" run as JSON (see `IdeaImprover.Run` and `improvement`), or empty.
     var improvementJSON: String = ""
+    /// "Shape this idea" rounds as JSON (see `IdeaShaper.Run` and `shapeRun`), or empty. New 29 Nov 2026.
+    var shapeJSON: String = ""
     /// The idea as it was before a kept improvement, as JSON (see `IdeaVersion`), for "Undo"; empty when not improved.
     var originalVersionJSON: String = ""
     /// When an improved version was kept; `nil` when the idea shows the AI's original.
@@ -279,10 +283,12 @@ import SwiftData
         set { originalVersionJSON = Self.encode(newValue) }
     }
 
+    /// Saved text that can't be read shows as "none"; the rest of the idea is unaffected.
     private static func decode<T: Decodable>(_ json: String) -> T? {
         json.isEmpty ? nil : try? JSONDecoder().decode(T.self, from: Data(json.utf8))
     }
 
+    /// Encoding these plain value types can't fail in practice; if it did, nothing would be stored.
     private static func encode<T: Encodable>(_ value: T?) -> String {
         value.flatMap { try? JSONEncoder().encode($0) }.flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }

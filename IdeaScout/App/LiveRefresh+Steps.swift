@@ -43,6 +43,14 @@ extension LiveRefresh {
     /// What each step says while it runs.
     static let runningLines = ["Reading your sources…", "Grouping what people say…", "Writing ideas…",
                                "Testing each idea…", "Searching the web for prices…"]
+    /// A two-layer scan's first two steps (the rest are the same).
+    static let twoLayerStepNames = ["Find targets", "Dig into targets"]
+    static let twoLayerRunningLines = ["Searching the web for tools people pay for…", "Researching the best targets…"]
+
+    /// This scan's step names.
+    var names: [String] { twoLayer ? Self.twoLayerStepNames + Self.stepNames.dropFirst(2) : Self.stepNames }
+    /// This scan's running lines.
+    var runningLines: [String] { twoLayer ? Self.twoLayerRunningLines + Self.runningLines.dropFirst(2) : Self.runningLines }
 
     /// The state of step `number` (1–5).
     func state(_ number: Int) -> StepState { steps.indices.contains(number - 1) ? steps[number - 1] : .waiting }
@@ -64,7 +72,7 @@ extension LiveRefresh {
     mutating func finish(at date: Date = .now) {
         if let step = runningStep {
             set(step, .failed("stopped before it finished"))
-            skip(from: step + 1, "the refresh stopped early")
+            skip(from: step + 1, "the scan stopped early")
         }
         finishedAt = date
     }
@@ -77,10 +85,12 @@ extension LiveRefresh {
         return "\(items) item\(items == 1 ? "" : "s") from \(sources.count) source\(sources.count == 1 ? "" : "s")"
     }
 
-    /// "2 complaints, 3 trends", noting when the AI didn't answer and keywords were used.
+    /// "2 complaints, 3 trends", noting when the AI didn't answer and keywords were used (or matched nothing).
     static func trendsLine(complaints: Int, trends: Int, byKeyword: Bool) -> String {
         let counts = "\(complaints) complaint\(complaints == 1 ? "" : "s"), \(trends) trend\(trends == 1 ? "" : "s")"
-        return byKeyword ? counts + ", grouped by keyword (the AI didn't answer)" : counts
+        guard byKeyword else { return counts }
+        return counts + (trends > 0 ? ", grouped by keyword (the AI didn't answer)"
+                                    : ", nothing matched your topics (the AI didn't answer)")
     }
 
     /// "5 ideas: NudgeBill, ShiftSwap, PlantPal Pro…".
@@ -103,7 +113,7 @@ extension LiveRefresh {
 
     /// The folded summary after a refresh: "Finished at 9:12 PM in 3 min · 3 ideas kept", or where it stopped.
     func summary(calendar: Calendar = .current) -> String {
-        guard let finishedAt else { return "Refreshing…" }
+        guard let finishedAt else { return "Scanning…" }
         if let stopped = steps.firstIndex(where: { if case .failed = $0 { true } else { false } }) {
             return "Stopped at step \(stopped + 1): " + state(stopped + 1).line(running: "")
                 .replacingOccurrences(of: "Didn't work: ", with: "")
@@ -116,9 +126,9 @@ extension LiveRefresh {
 
     /// What VoiceOver says when step `number` finishes: "Step 2 done: 2 complaints, 3 trends. Now: Come up with ideas".
     func announcement(for number: Int) -> String {
-        let name = Self.stepNames[number - 1]
+        let name = names[number - 1]
         var text = "Step \(number), \(name), \(state(number).word): " + state(number).line(running: "")
-        if let next = runningStep { text += ". Now: " + Self.stepNames[next - 1] }
+        if let next = runningStep { text += ". Now: " + names[next - 1] }
         return text
     }
 }

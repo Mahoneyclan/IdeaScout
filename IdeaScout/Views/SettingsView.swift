@@ -1,6 +1,6 @@
 // SettingsView.swift
 // The Settings tab as a short list (owner's choice, 12 Nov 2026): one row per setting showing its value. Text settings
-// open their own screen (SettingTextScreen); app type and tool are pickers; then the daily time, and links to the Advanced pages (AdvancedSettingsViews.swift). Settings are UserDefaults keys from AppSettings.Keys,
+// open their own screen (SettingTextScreen); app type and tool are pickers; then links to the Advanced pages (AdvancedSettingsViews.swift). Settings are UserDefaults keys from AppSettings.Keys,
 // edited via @AppStorage; API keys go to the Keychain (SecretField in SettingsControls.swift).
 
 import SwiftUI
@@ -13,14 +13,12 @@ struct SettingsView: View {
     @AppStorage(AppSettings.Keys.aboutMe) private var aboutMe = ""
     @AppStorage(AppSettings.Keys.fieldNotes) private var fieldNotes = ""
     @AppStorage(AppSettings.Keys.interestArea) private var interestArea = ""
+    @AppStorage(AppSettings.extraInterestAreasKey) private var extraAreas = ""
     @AppStorage(AppSettings.Keys.starterKitTool) private var toolRaw = BuilderTool.claudeCode.rawValue
     /// Empty until chosen; then the tool's default app type applies (see `AppSettings.appType`).
     @AppStorage(AppSettings.Keys.appType) private var appTypeRaw = ""
-    @AppStorage(AppSettings.Keys.notifyHour) private var notifyHour = 7
     /// Spending summary for the "AI & costs" row; refreshed when the screen appears.
     @State private var usage = UsageTracker.summary()
-    /// Set after the user answers the notification prompt.
-    @State private var notificationsAllowed: Bool?
 
     /// The chosen app type (the tool's default before one is chosen) and a tool that can build it.
     private var appType: BuilderTool.AppType { AppSettings.choice(toolRaw: toolRaw, appTypeRaw: appTypeRaw).appType }
@@ -31,6 +29,13 @@ struct SettingsView: View {
         let first = text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
         guard !first.isEmpty else { return empty }
         return first.count > 24 ? String(first.prefix(22)) + "…" : first
+    }
+
+    /// The first area, shortened, and how many more: "Dog groomers +2"; "Any area" when none is saved.
+    static func areasText(_ areas: [String]) -> String {
+        guard let first = areas.first else { return "Any area" }
+        let name = first.count > 20 ? String(first.prefix(18)) + "…" : first
+        return areas.count > 1 ? "\(name) +\(areas.count - 1)" : name
     }
 
     /// "3 noted", one per non-empty line.
@@ -51,13 +56,8 @@ struct SettingsView: View {
                     } label: {
                         LabeledContent("About me", value: Self.preview(aboutMe, empty: "Not set"))
                     }
-                    NavigationLink {
-                        SettingTextScreen(title: "Interest area", text: $interestArea, multiline: false,
-                                          prompt: "e.g. small trades businesses, fitness coaching, home budgeting",
-                                          help: "Every idea will be in this area. Leave it blank for ideas in any area.",
-                                          sentToAI: true)
-                    } label: {
-                        LabeledContent("Interest area", value: Self.preview(interestArea, empty: "Any area"))
+                    NavigationLink { InterestAreasScreen() } label: {
+                        LabeledContent("Interest areas", value: Self.areasText(AppSettings.areas(first: interestArea, extra: extraAreas)))
                     }
                     NavigationLink {
                         SettingTextScreen(title: "My pain points", text: $fieldNotes, multiline: true,
@@ -88,27 +88,6 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker("Ready around", selection: $notifyHour) {
-                        ForEach(5..<12) { hour in
-                            // Safe to unwrap: hours 5–11 exist on every day in every calendar.
-                            Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now)!
-                                .formatted(date: .omitted, time: .shortened)).tag(hour)
-                        }
-                    }
-                    .onChange(of: notifyHour) { DigestService.shared.scheduleBackgroundRefresh() }
-                    if notificationsAllowed == true {
-                        LabeledContent("Notifications", value: "On")
-                    } else {
-                        Button("Turn on notifications") { Task { notificationsAllowed = await Notifier.requestPermission() } }
-                            .frame(minHeight: 44)
-                    }
-                } header: {
-                    Text("Daily ideas")
-                } footer: {
-                    Text("iOS may skip a day; opening IdeaScout always brings today's ideas.")
-                }
-
-                Section {
                     NavigationLink { AboutView() } label: { Text("About & privacy") }
                 }
 
@@ -116,7 +95,7 @@ struct SettingsView: View {
                     NavigationLink { SourcesSettings() } label: {
                         LabeledContent("Sources", value: "\(SourceKind.allCases.filter { $0.isScanSource && AppSettings.isEnabled($0) }.count) on")
                     }
-                    NavigationLink { ScanRankingSettings() } label: { Text("Refresh & ranking") }
+                    NavigationLink { ScanRankingSettings() } label: { Text("Scan & ranking") }
                     NavigationLink { AISettings() } label: {
                         LabeledContent("AI & costs", value: "\(AppSettings.provider.shortName) · today \(usage.today.cost.formatted(.currency(code: "USD")))")
                     }
@@ -130,7 +109,6 @@ struct SettingsView: View {
             .onAppear {
                 usage = UsageTracker.summary()
             }
-            .task { notificationsAllowed = await Notifier.isAllowed() }
         }
     }
 }

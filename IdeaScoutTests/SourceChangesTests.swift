@@ -116,7 +116,7 @@ struct SourceSettingsTests {
     @MainActor @Test func yCombinatorIsNoLongerRead() {
         #expect(!SourceKind.ycombinator.isScanSource)
         #expect(SourceKind.ycombinator.rawValue == "ycombinator", "stored in the database: never rename")
-        #expect(!DigestService.enabledFetchers().contains { $0.kind == .ycombinator })
+        #expect(!DigestService.enabledFetchers(area: "").contains { $0.kind == .ycombinator })
         #expect(SourceKind.wordpressReviews.isScanSource && SourceKind.wordpressReviews.signal == .demand)
         #expect(SourceKind.wordpressReviews.rawValue == "wordpressReviews", "stored in the database: never rename")
     }

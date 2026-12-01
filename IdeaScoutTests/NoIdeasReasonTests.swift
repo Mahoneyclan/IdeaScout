@@ -14,8 +14,8 @@ struct NoIdeasReasonTests {
         let note = NoIdeasReason.make(hasCloudAI: true, overLimit: false, refreshedToday: true, lastNote: "Every idea was rejected.")
         #expect(note?.message == "Every idea was rejected." && note?.needsAISettings == false)
         #expect(NoIdeasReason.make(hasCloudAI: true, overLimit: false, refreshedToday: true, lastNote: nil)?.title
-                == "No ideas from today's refresh")
+                == "No ideas from today's scan")
         #expect(NoIdeasReason.make(hasCloudAI: true, overLimit: false, refreshedToday: false, lastNote: nil) == nil,
-                "before the first refresh the status row already says what to do")
+                "before the first scan the Latest scan section already says what to do")
     }
 }
