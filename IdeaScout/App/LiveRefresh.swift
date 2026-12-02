@@ -51,6 +51,8 @@ struct LiveRefresh: Equatable, Sendable {
     var finishedAt: Date?
     /// A two-layer scan (targets first; plan `two-layer-scan.md`): steps 1 and 2 have their own names.
     var twoLayer = false
+    /// A quick scan: 5 ideas, then the web look-up (two steps).
+    var quick = false
     /// The targets found by a two-layer scan, as one line each ("Grooming bookings · Gingr $100/mo").
     var targets: [String] = []
 

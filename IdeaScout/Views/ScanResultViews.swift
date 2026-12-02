@@ -18,8 +18,19 @@ struct ScanResultsView: View {
     @State private var typed = ""
     @State private var asked: ScanRequest?
 
-    /// The scan on screen: the given one, or the newest.
-    private var shown: Digest? { digest ?? digests.first }
+    /// The scan on screen: the given one, or the one the latest scan saved. A scan that stopped saves nothing, so an
+    /// older scan is never shown in its place (owner, 1 Dec 2026: "keep reverting back to previous scan results").
+    private var shown: Digest? { digest ?? Self.current(digests, startedAt: service.live.startedAt) }
+
+    /// The scan the latest run saved: the newest one, if it was saved after that run started.
+    /// - Parameters:
+    ///   - digests: Saved scans, newest first.
+    ///   - startedAt: When the latest scan started this session; `nil` if none has run, so the newest is shown.
+    static func current(_ digests: [Digest], startedAt: Date?) -> Digest? {
+        guard let newest = digests.first else { return nil }
+        guard let startedAt else { return newest }
+        return newest.createdAt >= startedAt ? newest : nil
+    }
     /// The area this page is about: the running scan's while it runs, else the shown scan's.
     private var area: String {
         digest == nil && service.isRefreshing ? service.scanningArea : (shown?.area ?? service.scanningArea)
@@ -141,9 +152,14 @@ struct ScanResultCard: View {
                 }
             }
             Text(idea.pitch).font(.subheadline).lineLimit(2)
-            Text(Self.line(idea)).font(.footnote.weight(.semibold)).foregroundStyle(Self.green)
+            if !idea.checked {
+                QuickTag()
+                if let quick = idea.quick { QuickLabels(quick: quick) }
+            } else {
+                Text(Self.line(idea)).font(.footnote.weight(.semibold)).foregroundStyle(Self.green)
+            }
             if idea.criticRejected {
-                Label("Rejected by the devil's advocate", systemImage: "xmark.octagon").font(.caption).foregroundStyle(.red)
+                Text("\(Image(systemName: "xmark.circle")) Rejected by the devil's advocate").font(.caption).foregroundStyle(.red)
             }
         }
         .padding(.vertical, 4)
@@ -154,21 +170,28 @@ struct ScanResultCard: View {
         let current = idea.engineVersion >= 1
         return line(score: idea.killerScore,
                     price: current && idea.monthlyPrice >= FiveTests.minimumPrice ? idea.priceText : nil,
-                    kind: current ? IdeaKindTag.kind(competitors: idea.competitorList, fillsGap: idea.fillsGap) : nil)
+                    competitors: current ? idea.competitorList : nil, fillsGap: idea.fillsGap)
     }
 
-    /// The green line: "4.2 / 5 · $9 a month · Undercuts Gingr ($100/mo)".
+    /// The green line, short enough for one or two lines on an iPhone: "4.2 / 5 · US$9 a month · vs Gingr US$100/mo".
     /// - Parameters:
     ///   - score: The killer score (0–5).
     ///   - price: The idea's price as the customer sees it, or `nil` when it has none.
-    ///   - kind: How it compares with competitors, or `nil` for ideas judged before competitors were named.
-    nonisolated static func line(score: Double, price: String?, kind: IdeaKindTag.Kind?) -> String {
+    ///   - competitors: The idea's competitors, or `nil` for ideas judged before competitors were named.
+    ///   - fillsGap: Whether no app does this yet.
+    nonisolated static func line(score: Double, price: String?, competitors: [Competitor]?, fillsGap: Bool) -> String {
         var parts = [score.formatted(.number.precision(.fractionLength(1))) + " / 5"]
         if let price { parts.append(price) }
-        switch kind {
-        case .undercuts(let text)?, .competes(let text)?: parts.append(text)
-        case .fillsGap?: parts.append("Fills a gap")
-        case .noneNamed?, nil: break
+        if let competitors {
+            let paid = FiveTests.paid(competitors)
+            if let cheapest = paid.first {
+                let price = FiveTests.money(cheapest.monthlyPrice) + "/mo"
+                parts.append(paid.count == 1 ? "vs \(cheapest.name) \(price)" : "vs \(paid.count) apps from \(price)")
+            } else if let first = competitors.first {
+                parts.append(competitors.count == 1 ? "vs \(first.name)" : "vs \(competitors.count) apps")
+            } else if fillsGap {
+                parts.append("Fills a gap")
+            }
         }
         return parts.joined(separator: " · ")
     }

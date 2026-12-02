@@ -82,8 +82,10 @@ extension AppSettings {
 
     /// The estimated cost of one scan with the current settings: "~$0.45", or "Free". Reads the Keychain.
     static var scanCostText: String {
-        if usesTwoLayerScan, provider == .claude, let price = chosenModelPrice() {
-            return approximateCostText(estimatedTwoLayerCost(price: price, mixed: usesMixedModels).upperBound)
+        if let price = chosenModelPrice() {
+            // Every area scan is a quick scan (owner, 2 Dec 2026); only Claude adds the web look-up.
+            let writer = usesMixedModels ? stepPrice(.writing) : price
+            return approximateCostText(estimatedQuickCost(writer: writer, lookUp: provider == .claude))
         }
         return refreshCostText(items: claudeMaxItems, price: chosenModelPrice(), mixed: usesMixedModels,
                                priceCheck: provider == .claude)

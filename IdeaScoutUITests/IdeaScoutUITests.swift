@@ -54,8 +54,9 @@ final class IdeaScoutUITests: XCTestCase {
     }
 
     /// The main action: typing an area in the home's search box and tapping the magnifying glass asks first in a
-    /// pop-up (it costs money), then opens the scan's results page with its idea; the idea's screen lists the
-    /// principles, the competitor and how the price compares with the 25% cap. Saving the area makes it a tile on the
+    /// pop-up (it costs money), then opens the scan's results page with its quick ideas ("Not checked yet") and the web
+    /// look-up's closest app; the idea's screen shows its details and what people say (owner, 2 Dec 2026: ideas first,
+    /// evidence as labels). Saving the area makes it a tile on the
     /// home; tapping it scans at once, except that a second scan of the same area today asks first (owner, 29 Nov 2026:
     /// "No, scan at once"; "pop-up for repeats only"; Google-style home, 30 Nov 2026).
     func testScanShowsTheIdeaAndASecondScanAsksFirst() {
@@ -65,20 +66,20 @@ final class IdeaScoutUITests: XCTestCase {
         box.tap()
         box.typeText("invoicing")
         app.buttons["scanButton"].tap()
-        XCTAssertTrue(element(app, containing: "Takes a few minutes").waitForExistence(timeout: 5), "a typed scan asks first")
+        XCTAssertTrue(element(app, containing: "5 ideas in seconds").waitForExistence(timeout: 5), "a typed scan asks first")
         button(app, startingWith: "Scan (").tap()
-        XCTAssertTrue(element(app, containing: "complaints and trends").waitForExistence(timeout: 20), "the scan should finish")
         let idea = element(app, containing: "NudgeBill")
+        XCTAssertTrue(idea.waitForExistence(timeout: 20), "the scan should show its ideas")
+        XCTAssertTrue(element(app, containing: "Not checked yet").exists, "a quick idea has no score until it's checked")
+        let closest = element(app, containing: "Closest app: DunningDesk")
+        XCTAssertTrue(closest.waitForExistence(timeout: 20), "the web look-up should add the closest app")
         for _ in 0..<4 where !idea.isHittable { app.swipeUp() }
-        XCTAssertTrue(idea.waitForExistence(timeout: 5))
-        XCTAssertTrue(element(app, containing: "Undercuts DunningDesk").exists, "the card should say which competitor it undercuts")
         idea.tap()
-        let payback = element(app, containing: "Sales cover the build cost")
-        for _ in 0..<5 where !payback.exists { app.swipeUp() }
-        XCTAssertTrue(payback.exists, "the principles should be listed")
-        let cap = element(app, containing: "the cap is 25%")
-        for _ in 0..<3 where !cap.exists { app.swipeUp() }
-        XCTAssertTrue(cap.exists, "the price should be compared with the 25% cap")
+        let problem = element(app, containing: "Problem it solves")
+        XCTAssertTrue(problem.waitForExistence(timeout: 5), "the idea's details should be shown")
+        let web = element(app, containing: "Too expensive for a one-person business")
+        for _ in 0..<4 where !web.exists { app.swipeUp() }
+        XCTAssertTrue(web.exists, "what people say should be shown with its link")
         app.navigationBars.buttons.firstMatch.tap()
         let save = button(app, startingWith: "Save invoicing")
         for _ in 0..<4 where !save.isHittable { app.swipeDown() }

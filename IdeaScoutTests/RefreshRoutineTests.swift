@@ -26,9 +26,10 @@ struct RefreshRoutineTests {
     /// Records the areas the sources were asked for.
     final class AreaLog { var list: [String] = [] }
 
-    private func harness(llm: ScriptedLLM?, overCap: Bool = false,
+    func harness(llm: ScriptedLLM?, overCap: Bool = false,
                          needsConsent: Bool = false, steps: [ScanStep: ScriptedLLM] = [:],
-                         priceChecker: ScriptedPriceChecker? = nil, topics: [String] = ["invoice"]) throws -> Harness {
+                         priceChecker: ScriptedPriceChecker? = nil, topics: [String] = ["invoice"],
+                         quick: Bool = false) throws -> Harness {
         let container = try ModelContainer(for: Digest.self, Theme.self, Item.self, Idea.self, KillerIdea.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let fetchers: [any ItemFetcher] = [
@@ -45,13 +46,14 @@ struct RefreshRoutineTests {
             needsConsent: { needsConsent },
             stepClient: { steps[$0] },
             priceChecker: { priceChecker },
-            topics: { topics })
+            topics: { topics },
+            quickIdeas: { quick })
         let service = DigestService(dependencies: deps)
         service.container = container
         return Harness(service: service, context: container.mainContext, areas: areas)
     }
 
-    private func digests(_ h: Harness) throws -> [Digest] { try h.context.fetch(FetchDescriptor<Digest>()) }
+    func digests(_ h: Harness) throws -> [Digest] { try h.context.fetch(FetchDescriptor<Digest>()) }
 
     /// The web price check confirms a competitor's price when its link is one the search returned; a failed check
     /// leaves prices unconfirmed and says so, without stopping the refresh.
@@ -61,7 +63,7 @@ struct RefreshRoutineTests {
         let found = WebSearchReply(text: "Chaser costs $40 a month.", sources: ["https://chaser.example/pricing"])
         let formatted = #"{"competitors":[{"name":"Chaser","cheapest_plan":"Starter","price_per_month_usd":40,"is_free":false,"url":"https://chaser.example/pricing"}]}"#
         let h = try harness(llm: ScriptedLLM(replies: replies), priceChecker: ScriptedPriceChecker(search: .success(found), formatted: formatted))
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let idea = try #require(try h.context.fetch(FetchDescriptor<KillerIdea>()).first)
         #expect(idea.competitorList.first.map { $0.confirmed && $0.monthlyPrice == 40 && $0.url == "https://chaser.example/pricing" } == true)
         #expect(idea.monthlyPrice == 10, "with no price given, the idea gets the 25% cap of the checked $40 plan")
@@ -75,7 +77,7 @@ struct RefreshRoutineTests {
 
         let failing = try harness(llm: ScriptedLLM(replies: replies), priceChecker: ScriptedPriceChecker(
             search: .failure(LLMHTTPError(status: 529, retryAfter: nil, detail: "")), formatted: formatted))
-        await failing.service.refresh()
+        await failing.service.refresh(area: "")
         let digest = try #require(try digests(failing).first)
         #expect(digest.warnings.contains { $0.contains("weren't checked on the web") })
         #expect(try failing.context.fetch(FetchDescriptor<KillerIdea>()).first?.competitorList.contains(where: \.confirmed) == false)
@@ -88,7 +90,7 @@ struct RefreshRoutineTests {
             .writing: ScriptedLLM(replies: ["Killer ideas": .success(Self.ideas)]),
             .judging: ScriptedLLM(replies: ["Devil's advocate": .success(Self.reviews)]),
         ])
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         #expect(try digests(h).first?.themeList.contains { $0.title == "Invoice automation" } == true)
         #expect(try h.context.fetch(FetchDescriptor<KillerIdea>()).map(\.title) == ["InvoiceChaser"])
     }
@@ -96,7 +98,7 @@ struct RefreshRoutineTests {
     @Test func fullRefreshSavesTrendsClustersAndIdeas() async throws {
         let h = try harness(llm: ScriptedLLM(replies: ["Trends": .success(Self.trends), "Killer ideas": .success(Self.ideas),
                                                        "Devil's advocate": .success(Self.reviews)]))
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let digest = try #require(try digests(h).first)
         #expect(digest.summarizer == "Claude")
         #expect(digest.themeList.contains { $0.isPainCluster && $0.title == "Chasing invoices" })
@@ -110,18 +112,28 @@ struct RefreshRoutineTests {
 
     /// Each interest area keeps its own scan for the day (owner, 29 Nov 2026): scanning a second area leaves the first
     /// area's scan alone, the sources are asked about the area being scanned, and the area is saved on the scan and its
-    /// ideas. Scanning the same area again (any capitals) replaces only that area's scan.
+    /// ideas. Scanning the same area again (any capitals) replaces only that area's scan. (The areas mention invoices,
+    /// because the classic scan keeps only items about the area; owner, 1 Dec 2026.)
     @Test func eachAreaKeepsItsOwnScan() async throws {
         let h = try harness(llm: ScriptedLLM(replies: ["Trends": .success(Self.trends), "Killer ideas": .success(Self.ideas),
                                                        "Devil's advocate": .success(Self.reviews)]))
-        await h.service.refresh(area: "Bookkeeping")
-        await h.service.refresh(area: "Dog groomers")
-        #expect(try digests(h).map(\.area).sorted() == ["Bookkeeping", "Dog groomers"])
-        #expect(try h.context.fetch(FetchDescriptor<KillerIdea>()).first?.area == "Dog groomers")
-        await h.service.refresh(area: " bookkeeping")
-        #expect(h.areas.list == ["Bookkeeping", "Dog groomers", "bookkeeping"])
-        #expect(try digests(h).map(\.area).sorted() == ["Dog groomers", "bookkeeping"])
-        #expect(try h.context.fetch(FetchDescriptor<KillerIdea>()).first?.area == "bookkeeping")
+        await h.service.refresh(area: "Invoicing for bookkeepers")
+        await h.service.refresh(area: "Invoicing for dog groomers")
+        #expect(try digests(h).map(\.area).sorted() == ["Invoicing for bookkeepers", "Invoicing for dog groomers"])
+        #expect(try h.context.fetch(FetchDescriptor<KillerIdea>()).first?.area == "Invoicing for dog groomers")
+        await h.service.refresh(area: " invoicing for bookkeepers")
+        #expect(h.areas.list == ["Invoicing for bookkeepers", "Invoicing for dog groomers", "invoicing for bookkeepers"])
+        #expect(try digests(h).map(\.area).sorted() == ["Invoicing for dog groomers", "invoicing for bookkeepers"])
+        #expect(try h.context.fetch(FetchDescriptor<KillerIdea>()).first?.area == "invoicing for bookkeepers")
+    }
+
+    /// Complaints and trends must be about the searched area (owner, 1 Dec 2026): when the free sources have nothing
+    /// about it, the classic scan stops and says so instead of writing ideas from unrelated items, and nothing is saved.
+    @Test func classicScanWithNothingAboutTheAreaStops() async throws {
+        let h = try harness(llm: ScriptedLLM(replies: ["Trends": .success(Self.trends)]))
+        await h.service.refresh(area: "Hobby beekeepers")
+        #expect(try digests(h).isEmpty)
+        #expect(h.service.lastError?.hasPrefix("Little found about Hobby beekeepers") == true)
     }
 
     /// Two ideas whose titles give the same key in one batch become one idea: the later updates the earlier and
@@ -131,7 +143,7 @@ struct RefreshRoutineTests {
             + #"{"title":"Invoice Chaser","pitch":"p2","buyer":"b","pricing":"$49/mo","why_now":"w","one_week_test":"t","replaces":"r","channel":"Xero App Store","evidence_numbers":[],"same_as":""}]}"#
         let h = try harness(llm: ScriptedLLM(replies: ["Trends": .success(Self.trends), "Killer ideas": .success(twice),
                                                        "Devil's advocate": .success(Self.reviews)]))
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let ideas = try h.context.fetch(FetchDescriptor<KillerIdea>())
         #expect(ideas.count == 1)
         #expect(ideas.first?.pitch == "p2")
@@ -151,7 +163,7 @@ struct RefreshRoutineTests {
         other.pitch = "unchanged"
         h.context.insert(earlier); h.context.insert(other)
         try h.context.save()
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let ideas = try h.context.fetch(FetchDescriptor<KillerIdea>())
         #expect(ideas.count == 2)
         #expect(earlier.timesSeen == 2 && earlier.pitch == "p" && earlier.title == "Chase My Invoices")
@@ -164,25 +176,25 @@ struct RefreshRoutineTests {
         let llm = ScriptedLLM(replies: ["Trends": .success(Self.trends), "Killer ideas": .success(Self.ideas),
                                         "Devil's advocate": .success(Self.reviews)])
         let h = try harness(llm: llm)
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let idea = try #require(try h.context.fetch(FetchDescriptor<KillerIdea>()).first)
         idea.isDismissed = true; idea.pitch = "kept as dismissed"
         try h.context.save()
 
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         #expect(idea.isDismissed && idea.pitch == "kept as dismissed" && !idea.backWithNewEvidence)
         #expect(DigestService.leaderboardLine(idea).hasSuffix("[dismissed by the user]"))
 
         idea.evidenceURLs = []
         try h.context.save()
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         #expect(!idea.isDismissed && idea.pitch == "p" && idea.backWithNewEvidence)
     }
 
     @Test func aiFailureFallsBackToKeywordsWithAPlainWarning() async throws {
         let h = try harness(llm: ScriptedLLM(replies: ["Trends": .failure(LLMHTTPError(provider: "Claude", status: 503,
                                                                                          retryAfter: nil, detail: "req_123"))]))
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let digest = try #require(try digests(h).first)
         #expect(digest.summarizer == "Keywords")
         let parts = digest.warnings.map(DigestWarning.parts)
@@ -198,7 +210,7 @@ struct RefreshRoutineTests {
         let h = try harness(llm: ScriptedLLM(replies: ["Trends": .failure(LLMHTTPError(provider: "Claude", status: 503,
                                                                                          retryAfter: nil, detail: ""))]),
                             topics: ["cat photos"])
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let digest = try #require(try digests(h).first)
         let message = try #require(digest.warnings.map { DigestWarning.parts($0).message }.first { $0.contains("summary failed") })
         #expect(!message.contains("Grouped by"))
@@ -211,7 +223,7 @@ struct RefreshRoutineTests {
         let h = try harness(llm: ScriptedLLM(replies: ["Trends": .failure(LLMHTTPError(status: 500, retryAfter: nil, detail: ""))]))
         h.context.insert(Digest(day: Calendar.current.startOfDay(for: .now), summarizer: "Claude"))
         try h.context.save()
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let all = try digests(h)
         #expect(all.count == 1 && all.first?.summarizer == "Claude")
         #expect(all.first?.warnings.contains { $0.contains("Kept the earlier Claude scan") } == true)
@@ -220,7 +232,7 @@ struct RefreshRoutineTests {
 
     @Test func spendingLimitSwitchesToTheFreeOptionAndSkipsIdeas() async throws {
         let h = try harness(llm: ScriptedLLM(replies: ["Trends": .success(Self.trends)]), overCap: true)
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let digest = try #require(try digests(h).first)
         #expect(digest.summarizer == "Keywords")
         #expect(digest.warnings.contains { $0.contains("spending limit") })
@@ -229,7 +241,7 @@ struct RefreshRoutineTests {
 
     @Test func missingConsentIsReported() async throws {
         let h = try harness(llm: nil, needsConsent: true)
-        await h.service.refresh()
+        await h.service.refresh(area: "")
         let digest = try #require(try digests(h).first)
         #expect(digest.warnings.contains { $0.contains("haven't agreed to share data") })
         #expect(digest.warnings.contains { $0.contains("Killer ideas need a cloud AI") })

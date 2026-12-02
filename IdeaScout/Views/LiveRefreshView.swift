@@ -33,7 +33,7 @@ struct RefreshChecklist: View {
     }
 
     @ViewBuilder private var steps: some View {
-        ForEach(1...LiveRefresh.stepNames.count, id: \.self) { number in
+        ForEach(1...live.steps.count, id: \.self) { number in
             StepRow(number: number, live: live)
         }
     }
@@ -77,7 +77,7 @@ private struct StepRow: View {
         }
         .frame(minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Step \(number) of 5, \(name), \(state.word). " + state.line(running: ""))
+        .accessibilityLabel("Step \(number) of \(live.steps.count), \(name), \(state.word). " + state.line(running: ""))
     }
 
     @ViewBuilder private var icon: some View {

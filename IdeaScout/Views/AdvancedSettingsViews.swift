@@ -61,25 +61,12 @@ struct ScanRankingSettings: View {
     @AppStorage(AppSettings.Keys.weightMomentum) private var wMomentum = 1.0
     @AppStorage(AppSettings.Keys.weightViability) private var wViability = 1.0
     @AppStorage(AppSettings.Keys.weightGap) private var wGap = 1.0
-    @AppStorage(AppSettings.twoLayerScanKey) private var twoLayer = false
     /// The chosen cloud model's price for the cost estimates, or `nil` when refreshes are free. Looked up once
     /// when the screen opens, because it reads the Keychain.
     @State private var price: ModelPrice?
 
     var body: some View {
         Form {
-            // The two-layer scan's test switch (owner, 29 Nov 2026: it becomes the default only if it wins a blind test).
-            Section {
-                Toggle("Find targets first (test)", isOn: $twoLayer)
-            } header: {
-                Text("New scan")
-            } footer: {
-                Text("Claude only, and only when you scan an area. Each scan first finds tools people in the area pay "
-                     + "for, keeps only those with a real price and a real complaint, then researches the best 5 before "
-                     + "writing ideas." + (price.map { " About " + AppSettings.approximateCostText(
-                        AppSettings.estimatedTwoLayerCost(price: $0, mixed: AppSettings.usesMixedModels).upperBound) + " a scan." } ?? "")
-                     + " Being tested against the usual scan before it becomes the default.")
-            }
             Section {
                 Picker("Trend window", selection: $trendWindow) {
                     ForEach(AppSettings.windowChoices, id: \.self) { Text("\($0) days").tag($0) }

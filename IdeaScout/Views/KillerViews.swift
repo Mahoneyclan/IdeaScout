@@ -93,10 +93,14 @@ struct KillerIdeaCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(idea.title).font(.headline)
                 Spacer()
-                KillerScoreBadge(score: idea.killerScore)
+                if idea.checked { KillerScoreBadge(score: idea.killerScore) }
             }
             HStack {
-                KillerStatusLabel(score: idea.killerScore, rejected: idea.criticRejected)
+                if idea.checked {
+                    KillerStatusLabel(score: idea.killerScore, rejected: idea.criticRejected)
+                } else {
+                    QuickTag()
+                }
                 if markNew { Text("NEW").font(.caption2.bold()).foregroundStyle(.green) }
                 if idea.isSaved {
                     Image(systemName: "bookmark.fill").font(.caption2).foregroundStyle(.indigo)
@@ -117,8 +121,11 @@ struct KillerIdeaCard: View {
                 Label("Back with new evidence", systemImage: "arrow.uturn.up")
                     .font(.caption2.bold()).foregroundStyle(.teal)
             }
-            IdeaKindTag(idea: idea)
+            if idea.checked { IdeaKindTag(idea: idea) }
             Text(idea.pitch).font(.subheadline)
+            if !idea.checked {
+                if let quick = idea.quick { QuickLabels(quick: quick) }
+            } else {
             Text("\(idea.buyer) · " + (idea.engineVersion >= 1 && idea.monthlyPrice >= FiveTests.minimumPrice
                                          ? (idea.salesPlan.map { "\($0.model.label), " } ?? "") + idea.priceText : idea.pricing))
                 .font(.caption).foregroundStyle(.secondary)
@@ -135,6 +142,7 @@ struct KillerIdeaCard: View {
                         .font(.caption2.bold()).foregroundStyle(.orange)
                         .accessibilityLabel("Came back on \(idea.timesSeen) days")
                 }
+            }
             }
         }
         .padding(.vertical, 4)
@@ -169,9 +177,10 @@ struct AllIdeasView: View {
         // A filter whose area has no ideas left (all dismissed) falls back to all.
         let filter = filters.contains { $0.key == areaFilter } ? areaFilter : nil
         let shown = KillerIdea.inArea(filter, ranked, firstArea: firstArea)
-        let killers = shown.filter { !$0.criticRejected && $0.killerScore >= qualityBar }
-        let nearMisses = shown.filter { !$0.criticRejected && $0.killerScore < qualityBar }
-        let rejected = shown.filter(\.criticRejected)
+        let unchecked = shown.filter { !$0.checked }
+        let killers = shown.filter { $0.checked && !$0.criticRejected && $0.killerScore >= qualityBar }
+        let nearMisses = shown.filter { $0.checked && !$0.criticRejected && $0.killerScore < qualityBar }
+        let rejected = shown.filter { $0.checked && $0.criticRejected }
         List {
             if !service.isRefreshing && ranked.isEmpty {
                 Section {
@@ -209,6 +218,15 @@ struct AllIdeasView: View {
                     Text("Not worth testing")
                 } footer: {
                     Text("The devil's advocate didn't think these worth a one-week test; its reason is on each idea. You can still improve them or disagree.")
+                }
+            }
+            if !unchecked.isEmpty {
+                Section {
+                    rows(unchecked, offset: killers.count + nearMisses.count + rejected.count)
+                } header: {
+                    Text("Not checked yet")
+                } footer: {
+                    Text("Quick ideas from a search: no score until they're checked against the real market.")
                 }
             }
         }

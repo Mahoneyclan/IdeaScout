@@ -47,10 +47,24 @@ extension LiveRefresh {
     static let twoLayerStepNames = ["Find targets", "Dig into targets"]
     static let twoLayerRunningLines = ["Searching the web for tools people pay for…", "Researching the best targets…"]
 
+    /// A quick scan's two steps (owner, 2 Dec 2026).
+    static let quickStepNames = ["Think up 5 ideas", "Look up the closest apps"]
+    static let quickRunningLines = ["Thinking up 5 ideas…", "Checking the web for each idea…"]
+
     /// This scan's step names.
-    var names: [String] { twoLayer ? Self.twoLayerStepNames + Self.stepNames.dropFirst(2) : Self.stepNames }
+    var names: [String] {
+        quick ? Self.quickStepNames : twoLayer ? Self.twoLayerStepNames + Self.stepNames.dropFirst(2) : Self.stepNames
+    }
     /// This scan's running lines.
-    var runningLines: [String] { twoLayer ? Self.twoLayerRunningLines + Self.runningLines.dropFirst(2) : Self.runningLines }
+    var runningLines: [String] {
+        quick ? Self.quickRunningLines : twoLayer ? Self.twoLayerRunningLines + Self.runningLines.dropFirst(2) : Self.runningLines
+    }
+
+    /// Makes this a quick scan: two steps instead of five.
+    mutating func startQuick() {
+        quick = true
+        steps = Array(repeating: .waiting, count: Self.quickStepNames.count)
+    }
 
     /// The state of step `number` (1–5).
     func state(_ number: Int) -> StepState { steps.indices.contains(number - 1) ? steps[number - 1] : .waiting }
@@ -65,7 +79,8 @@ extension LiveRefresh {
 
     /// Skips every step from `number` on that hasn't finished, with the same reason.
     mutating func skip(from number: Int, _ reason: String) {
-        for step in number...Self.stepNames.count where [.waiting, .running].contains(state(step)) { set(step, .skipped(reason)) }
+        guard number <= steps.count else { return }
+        for step in number...steps.count where [.waiting, .running].contains(state(step)) { set(step, .skipped(reason)) }
     }
 
     /// Ends the refresh: a step still running was stopped part-way (iOS ended it, or it was cancelled).

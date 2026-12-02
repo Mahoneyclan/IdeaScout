@@ -12,11 +12,17 @@ enum TestModeScripts {
     static let pricingPages = ["https://example.com/dunningdesk/pricing", "https://example.com/rosterbase/pricing",
                                "https://example.com/plantpal/pricing", "https://example.com/tasktidy/pricing",
                                "https://example.com/forum/families", "https://example.com/forum/chores",
-                               "https://example.com/blog/tasktidy-review", "https://example.com/famplan/pricing"]
+                               "https://example.com/blog/tasktidy-review", "https://example.com/famplan/pricing",
+                               "https://forum.example.org/t/invoices", "https://forum.example.org/t/rosters",
+                               "https://forum.example.org/t/reminders"]
 
     static func reply(feature: String, system: String, prompt: String) -> String {
         switch feature {
         case "Trends": trends
+        case "Quick ideas": quickIdeas
+        case "Look up ideas": lookUp
+        case "Find targets": targets
+        case "Dig into targets": digIn
         case "Starter kit": starterKit
         case "Shape idea": shapeChanges
         case "Shape idea: critic": shapeVerdicts
@@ -32,6 +38,18 @@ enum TestModeScripts {
     }
 
     private static let trends = #"{"themes":[{"title":"Invoice reminders for trades","summary":"Small trades businesses spend hours chasing unpaid invoices by hand.","opportunities":["Reminders that sound like you","A weekly 'who owes me' list"],"item_numbers":[2,3],"novelty":4,"novelty_reason":"New tools appear weekly.","viability":4,"viability_reason":"People already pay for this.","opportunity_gap":4,"opportunity_gap_reason":"Existing tools are pricey."},{"title":"Rosters for tiny teams","summary":"Cafes and clinics juggle shifts in group chats.","opportunities":["One-tap shift swaps"],"item_numbers":[2],"novelty":3,"novelty_reason":"r","viability":4,"viability_reason":"r","opportunity_gap":3,"opportunity_gap_reason":"r"}],"translations":[],"pain_clusters":[{"title":"Chasing unpaid invoices","buyer":"Sole-trader plumbers and electricians","workaround":"Copy-pasted reminder emails","pay_signals":"Pay $40+ a month for dunning tools","summary":"Overdue invoices eat into evenings.","item_numbers":[1]},{"title":"Shift swaps by group chat","buyer":"Small cafe owners","workaround":"WhatsApp and paper rosters","pay_signals":"Rostering apps from $30 a month","summary":"Swaps get lost in chat.","item_numbers":[1]}],"noise_numbers":[]}"#
+
+    /// A quick scan's ideas: the first is the one the screen test opens.
+    private static let quickIdeas = #"{"ideas":[{"title":"NudgeBill","pitch":"Friendly invoice reminders for sole-trader plumbers and electricians.","problem":"Chasing unpaid invoices by hand eats into evenings.","who":"Sole-trader plumbers and electricians","features":["Reminders in your own words","A weekly who-owes-me list","One-tap resend"],"money":"A small monthly subscription.","why":"Trades already pay for bigger invoicing tools they barely use.","size":"Small","tool":"Claude Code"},{"title":"ShiftSwap","pitch":"One-tap shift swaps for small cafe teams.","problem":"Swaps get lost in group chats.","who":"Small cafe owners","features":["Swap requests","Owner approval"],"money":"Per-cafe monthly fee.","why":"Rostering apps are too big for five staff.","size":"Small","tool":"Lovable"}]}"#
+
+    /// A quick scan's web look-up: the closest app and what people say, with links among the scripted pages.
+    private static let lookUp = #"{"ideas":[{"number":1,"closest_app":"DunningDesk","closest_url":"https://example.com/dunningdesk/pricing","price":"US$40 a month","voices":[{"text":"Too expensive for a one-person business","url":"https://forum.example.org/t/invoices"}]},{"number":2,"closest_app":"RosterBase","closest_url":"https://invented.example/rosterbase","price":"","voices":[]}]}"#
+
+    /// The two-layer scan's first step: two targets, each with a price page and a user's complaint on a forum.
+    private static let targets = #"{"targets":[{"job":"Sole traders chase unpaid invoices every week","who":"Plumbers and electricians","tool":"DunningDesk","plan":"Starter","price_per_month_usd":40,"price_url":"https://example.com/dunningdesk/pricing","evidence":[{"kind":"complaint","text":"Too expensive for a one-person business","url":"https://forum.example.org/t/invoices","speaker":"user"}]},{"job":"Cafe owners swap shifts in group chats","who":"Cafe owners","tool":"RosterBase","plan":"Team","price_per_month_usd":32,"price_url":"https://example.com/rosterbase/pricing","evidence":[{"kind":"workaround","text":"We still swap shifts on WhatsApp","url":"https://forum.example.org/t/rosters","speaker":"user"}]}]}"#
+
+    /// The two-layer scan's second step, the same for each target: one more complaint.
+    private static let digIn = #"{"app_plan":"Starter","price_per_month_usd":40,"price_url":"","summary":"Reminders cost extra.","findings":[{"kind":"complaint","title":"Automatic reminders cost extra","detail":"Only on the dearer plan.","url":"https://forum.example.org/t/reminders","speaker":"user"}]}"#
 
     private static func idea(_ title: String, _ pitch: String, _ buyer: String, _ job: String, _ keep: String, _ leave: String,
                              _ competitor: String, _ theirs: Int, _ price: Int, _ channel: String) -> String {

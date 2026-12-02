@@ -133,6 +133,14 @@ extension AppSettings {
         return (research + ideas + check / 2)...((research + ideas) * 1.5 + check)
     }
 
+    /// Rough cost of one quick scan: the 5 ideas (about 1,000 tokens in and 3,000 out on the writing model), then with
+    /// Claude the web look-up (its searches, and about 40,000 tokens of search results read by Haiku 5.5 at
+    /// $0.10/$0.50 per million). An upper guide.
+    static func estimatedQuickCost(writer: ModelPrice, lookUp: Bool) -> Double {
+        writer.cost(input: 1_000, output: 3_000)
+            + (lookUp ? Double(QuickIdeas.lookUpSearches) * PriceCheck.pricePerSearch + 0.01 : 0)
+    }
+
     /// Rough cost of one "Shape this idea" round: the expander and the critic, each about 1,500 input tokens and
     /// 2,000 output tokens (including thinking). An upper guide.
     static func estimatedShapeRoundCost(price: ModelPrice) -> Double {

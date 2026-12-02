@@ -20,7 +20,7 @@ struct LatestScanSection: View {
     /// Where the Ideas list scrolls to when a scan starts, so its progress is in view (owner, 29 Nov 2026).
     static let progressID = "scanProgress"
     /// At most this many ideas here; the rest are a tap away, so the tab stays short on iPhone.
-    private let shown = 3
+    private let shown = QuickIdeas.maxIdeas
     /// The scan's estimated cost, read when scanning starts (it reads the Keychain).
     @State private var cost = ""
 
@@ -32,7 +32,7 @@ struct LatestScanSection: View {
                     .task { cost = AppSettings.scanCostText }
                 // The checklist below is the progress; this row just says which step it's on (same step names).
                 let step = service.stage?.rawValue ?? 1
-                Label("Step \(step) of 5: " + service.live.names[step - 1], systemImage: "magnifyingglass")
+                Label("Step \(step) of \(service.live.names.count): " + service.live.names[min(step, service.live.names.count) - 1], systemImage: "magnifyingglass")
                     .font(.subheadline)
                     .frame(minHeight: 44, alignment: .leading)
                     .id(Self.progressID)
@@ -70,11 +70,20 @@ struct LatestScanSection: View {
                 Text("\(name) · " + latest.createdAt.formatted(
                     date: Calendar.current.isDateInToday(latest.createdAt) ? .omitted : .abbreviated, time: .shortened))
             }
+        } else if let error = service.lastError {
+            // The latest scan stopped and saved nothing: say why, never show an older scan instead.
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("This scan stopped", systemImage: "exclamationmark.triangle").font(.subheadline.weight(.semibold))
+                    Text(error).font(.subheadline)
+                    Text("Nothing was saved, and only the steps that ran were charged. The steps below show where it stopped.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
         } else {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("No scans yet", systemImage: "magnifyingglass").font(.subheadline)
-                    if let error = service.lastError { Text(error).font(.caption).foregroundStyle(.secondary) }
                     Text("Search an area, or tap one of yours, on the Ideas tab.").font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -107,6 +116,8 @@ struct PullToRefresh: ViewModifier {
     @State private var confirm = false
     /// Shows "Set up your AI first".
     @State private var needsAI = false
+    /// Shows "Type an area first": every scan is about an area (owner, 1 Dec 2026).
+    @State private var needsArea = false
     /// The area the pop-up is for.
     @State private var area = ""
     /// Whether the request wants the pop-up even for a first scan today.
@@ -148,8 +159,13 @@ struct PullToRefresh: ViewModifier {
             } message: {
                 let spent = UsageTracker.summary().today.cost.formatted(.currency(code: "USD"))
                 let limit = dailyCap > 0 ? " of \(dailyCap.formatted(.currency(code: "USD")))" : ""
-                Text((hasToday ? "This area was already scanned today. " : "Takes a few minutes. Keep the app open. ")
+                Text((hasToday ? "This area was already scanned today. " : "5 ideas in seconds, then a web look-up for each. ")
                      + "Spent today: \(spent)\(limit).")
+            }
+            .alert("Type an area first", isPresented: $needsArea) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Scans look for complaints and trends about one area, such as \"dog groomers\". Type it in the search box, or save it as one of your areas.")
             }
             .alert("Set up your AI first", isPresented: $needsAI) {
                 Button("OK", role: .cancel) {}
@@ -176,6 +192,7 @@ struct PullToRefresh: ViewModifier {
     /// - Parameter request: The area and whether to ask first.
     private func request(_ request: ScanRequest) {
         guard !service.isRefreshing else { return }
+        if request.area.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { needsArea = true; return }
         area = request.area
         askFirst = request.askFirst
         if !AppSettings.canMakeIdeas { needsAI = true; return }

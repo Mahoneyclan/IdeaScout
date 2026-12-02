@@ -70,6 +70,7 @@ extension DigestService {
             idea.buildability = r.buildability; idea.channelScore = r.channelScore
             // The five principles: what they're worked out from.
             idea.engineVersion = 1
+            idea.checked = true
             idea.oneJob = c.oneJob; idea.keepFeatures = c.keepFeatures; idea.leaveOutFeatures = c.leaveOutFeatures
             idea.monthlyPrice = result.price; idea.fillsGap = c.fillsGap; idea.competitorList = result.competitors
             idea.buildDays = r.buildDays; idea.likelyCustomers = r.likelyCustomers; idea.builderToolRaw = result.tool.rawValue

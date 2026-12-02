@@ -196,8 +196,9 @@ enum FiveTests {
         outcomes.isEmpty ? 0 : Double(outcomes.map(\.score).reduce(0, +)) / Double(outcomes.count)
     }
 
-    /// Whole dollars when it's a round number, otherwise cents.
+    /// US dollars as "US$24" or "US$9.50": whole dollars when it's a round number, otherwise cents. Written out
+    /// rather than with the phone's currency style, which shows "USD 24" in Australia (owner, 1 Dec 2026).
     static func money(_ value: Double) -> String {
-        value.formatted(.currency(code: "USD").precision(.fractionLength(value.rounded() == value ? 0 : 2)))
+        (value < 0 ? "-US$" : "US$") + abs(value).formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 2)))
     }
 }

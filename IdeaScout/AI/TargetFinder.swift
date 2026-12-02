@@ -2,8 +2,9 @@
 // Layer 1 of the two-layer scan (plan `docs/plans/two-layer-scan.md`; owner, 29 Nov 2026): one web search of an area
 // for the tools its people pay for, their prices, complaints and workarounds, and where those people gather; then a
 // cheap call that lists candidate targets, strongest first. The code keeps a target only if it has a named product,
-// a price on a page the search really returned, and a complaint or workaround in users' own words from a site other
-// than the seller's. "Best apps" articles and vendor blogs never count as evidence (owner, 29 Nov 2026).
+// a price on a page a search really returned, and a complaint or workaround in users' own words from a site other
+// than the seller's. "Best apps" articles and vendor blogs never count as evidence (owner, 29 Nov 2026). Since
+// 2 Dec 2026 those checks run after step 2's research on each candidate (`confirm`), not on step 1's one search.
 
 import Foundation
 
@@ -33,7 +34,7 @@ enum TargetFinder {
     static let maxSearches = 3
     /// Targets researched in layer 2 (owner, 29 Nov 2026: "ai picks best 5").
     static let maxTargets = 5
-    /// Fewer real targets than this stops the scan before the paid layer 2.
+    /// Fewer confirmed targets than this stops the scan before the idea step.
     static let minimumTargets = 2
 
     // MARK: - Prompts
@@ -89,14 +90,17 @@ enum TargetFinder {
 
     // MARK: - Checks (AI output is untrusted: everything is checked and cleaned here)
 
-    /// Reads the candidate targets and keeps only the real ones, in the AI's order.
+    /// Reads the candidates from step 1, in the AI's order: any named tool. A price, its page and users' complaints
+    /// are kept only when their links are pages the search returned; most are found by step 2's research, and
+    /// `confirm` checks them after it (owner, 2 Dec 2026: one search rarely found both for any app).
     /// - Parameters:
     ///   - data: The structured reply, in Claude's format.
     ///   - sources: The links the search returned.
     ///   - area: The area searched.
     ///   - now: When the research was done (the items' date).
-    /// - Returns: The targets that pass every check.
-    static func parse(_ data: Data, sources: Set<String>, area: String, now: Date = .now) throws -> [Target] {
+    /// - Returns: The candidates, and one line per candidate turned away (only those with no name).
+    static func check(_ data: Data, sources: Set<String>, area: String,
+                      now: Date = .now) throws -> (targets: [Target], rejected: [String]) {
         struct Wire: Decodable {
             struct E: Decodable { let kind, text, url, speaker: String }
             struct T: Decodable {
@@ -113,15 +117,19 @@ enum TargetFinder {
                   !Undercut.blockedDomains.contains(url.host?.lowercased() ?? "") else { return nil }
             return url
         }
-        return wire.targets.compactMap { t -> Target? in
+        var rejected: [String] = []
+        let targets = wire.targets.compactMap { t -> Target? in
             let name = StarterKit.clean(t.tool, Undercut.maxNameLength)
+            guard !name.isEmpty else { rejected.append("A candidate with no app named"); return nil }
+            var tool = Undercut.Target(name: name, summary: StarterKit.clean(t.job, 300))
+            var seen = Set<String>()
+            var items: [FetchedItem] = []
             let price = KillerEngine.cleanPrice(t.price_per_month_usd)
-            guard !name.isEmpty, price > 0, let priceURL = found(t.price_url) else { return nil }
-            let vendor = site(priceURL)
-            var seen: Set<String> = [Undercut.normalised(t.price_url)]
-            var items = [FetchedItem(key: "web-" + Undercut.normalised(t.price_url), source: .webPaying,
-                                     title: "\(name) charges $\(price.formatted(.number.precision(.fractionLength(0...2))))/mo",
-                                     detail: StarterKit.clean(t.plan, 80), url: priceURL, score: 0, postedAt: now)]
+            if price > 0, let priceURL = found(t.price_url) {
+                (tool.plan, tool.monthlyPrice, tool.priceURL) = (StarterKit.clean(t.plan, 80), price, priceURL.absoluteString)
+                seen.insert(Undercut.normalised(t.price_url))
+                items.append(priceItem(tool, url: priceURL, now: now))
+            }
             var gathering: [String] = []
             for e in t.evidence {
                 guard let url = found(e.url), seen.insert(Undercut.normalised(e.url)).inserted else { continue }
@@ -130,22 +138,71 @@ enum TargetFinder {
                 switch e.kind {
                 case "gathering" where e.speaker != "article":
                     gathering.append(StarterKit.clean(text, 120))
-                case "complaint", "workaround":
-                    // Only users' own words, and not from the seller's site (a "where" here would cover only "workaround").
-                    guard e.speaker == "user", site(url) != vendor else { continue }
+                case "complaint" where e.speaker == "user", "workaround" where e.speaker == "user":
                     items.append(FetchedItem(key: "web-" + Undercut.normalised(e.url), source: .webComplaints,
                                              title: StarterKit.clean(text, 200), detail: e.kind == "workaround" ? "Workaround" : "",
                                              url: url, score: 0, postedAt: now))
                 default: continue
                 }
             }
-            // A target needs at least one user's complaint or workaround besides the price page.
-            guard items.contains(where: { $0.source == .webComplaints }) else { return nil }
-            let tool = Undercut.Target(name: name, plan: StarterKit.clean(t.plan, 80), monthlyPrice: price,
-                                       priceURL: priceURL.absoluteString, summary: StarterKit.clean(t.job, 300))
             return Target(job: StarterKit.clean(t.job, 200), who: StarterKit.clean(t.who, 160), area: area, tool: tool,
                           evidence: items, gathering: Array(gathering.prefix(3)))
         }
+        return (targets, rejected)
+    }
+
+    /// As `check`, without the reasons.
+    static func parse(_ data: Data, sources: Set<String>, area: String, now: Date = .now) throws -> [Target] {
+        try check(data, sources: sources, area: area, now: now).targets
+    }
+
+    /// After step 2: keeps a candidate only if it has a price on a page a search returned, and at least one complaint
+    /// or workaround in users' own words from a site other than the seller's. "Best apps" articles and vendor blogs
+    /// never count (owner, 29 Nov 2026).
+    /// - Parameters:
+    ///   - target: The candidate from step 1.
+    ///   - research: Step 2's research on it, or `nil` if that failed (step 1's evidence is still used).
+    /// - Returns: The confirmed target with all its evidence, or why it was turned away, e.g. "Gingr: no price found".
+    static func confirm(_ target: Target, research: Undercut.Research?, now: Date = .now) -> Result<Target, Rejection> {
+        var confirmed = target
+        var items = target.evidence
+        if let research {
+            let found = research.target
+            if found.monthlyPrice > 0, !found.priceURL.isEmpty, target.tool.priceURL.isEmpty,
+               let url = URL(string: found.priceURL) {
+                (confirmed.tool.plan, confirmed.tool.monthlyPrice, confirmed.tool.priceURL) = (found.plan, found.monthlyPrice, found.priceURL)
+                items.insert(priceItem(confirmed.tool, url: url, now: now), at: 0)
+            }
+            if !found.summary.isEmpty { confirmed.tool.summary = found.summary }
+            confirmed.tool.alreadyBuilt = found.alreadyBuilt
+            items += research.items
+        }
+        var seen = Set<String>()
+        items = items.filter { seen.insert($0.key).inserted }
+        let name = target.tool.name
+        guard confirmed.tool.monthlyPrice > 0, let priceURL = URL(string: confirmed.tool.priceURL) else {
+            return .failure(Rejection("\(name): no price found on the pages searched"))
+        }
+        let vendor = site(priceURL)
+        items.removeAll { $0.source == .webComplaints && site($0.url) == vendor }
+        guard items.contains(where: { $0.source == .webComplaints }) else {
+            return .failure(Rejection("\(name): no complaint in users' own words found"))
+        }
+        confirmed.evidence = items
+        return .success(confirmed)
+    }
+
+    /// Why a candidate was turned away, in one line for the stopped scan's page.
+    struct Rejection: Error, Equatable {
+        let line: String
+        init(_ line: String) { self.line = line }
+    }
+
+    /// The evidence item for a tool's price page.
+    private static func priceItem(_ tool: Undercut.Target, url: URL, now: Date) -> FetchedItem {
+        FetchedItem(key: "web-" + Undercut.normalised(url.absoluteString), source: .webPaying,
+                    title: "\(tool.name) charges $\(tool.monthlyPrice.formatted(.number.precision(.fractionLength(0...2))))/mo",
+                    detail: tool.plan, url: url, score: 0, postedAt: now)
     }
 
     /// The site a page belongs to, without "www.", so a vendor's own pages count as one site.
@@ -171,10 +228,3 @@ enum TargetFinder {
     }
 }
 
-extension AppSettings {
-    /// The test switch for the two-layer scan (Settings → Advanced); it becomes the default only if it wins the
-    /// owner's blind test (owner, 29 Nov 2026). Device-only, not synced.
-    static let twoLayerScanKey = "scan.twoLayer"
-    /// Whether scans use the two-layer method (Claude only).
-    static var usesTwoLayerScan: Bool { defaults.bool(forKey: twoLayerScanKey) }
-}

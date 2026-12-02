@@ -99,4 +99,18 @@ struct InterestAreaTests {
         #expect(PullToRefresh.title(area: "Dog groomers", again: false) == "Scan Dog groomers?")
         #expect(PullToRefresh.title(area: "Any area", again: true) == "Scan any area again today?")
     }
+
+    /// The classic scan keeps only items about the area: the user's own pain points, the area search, and items that
+    /// mention the area's words (plurals and "-ing" forms count).
+    @Test func classicScanKeepsOnlyItemsAboutTheArea() {
+        func item(_ key: String, _ kind: SourceKind, _ title: String) -> FetchedItem {
+            FetchedItem(key: key, source: kind, title: title, detail: "", url: URL(string: "https://example.com/\(key)")!,
+                        score: 0, postedAt: .now)
+        }
+        let items = [item("a", .appReviews, "Booking app for dog groomers crashes"), item("b", .github, "Rust compiler plugin"),
+                     item("c", .fieldNotes, "My own note"), item("d", .areaDiscussion, "Ask HN: salon software?"),
+                     item("e", .painPoints, "Too expensive for one groomer")]
+        #expect(AreaFocus.aboutArea(items, area: "Dog groomers").map(\.key) == ["a", "c", "d", "e"])
+        #expect(AreaFocus.aboutArea(items, area: " ").count == 5, "a blank area keeps everything")
+    }
 }

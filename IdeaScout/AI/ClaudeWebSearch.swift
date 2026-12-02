@@ -92,9 +92,16 @@ extension ClaudeClient: WebSearchClient {
             switch block["type"] as? String {
             case "text":
                 text += block["text"] as? String ?? ""
+                // The links come back beside the text, not in it. Keep each cited link next to its sentence, so the step
+                // that turns the research into JSON can give the exact links the checks look for.
+                var cited: [String] = []
                 for citation in block["citations"] as? [[String: Any]] ?? [] {
-                    if let url = citation["url"] as? String { sources.insert(url) }
+                    if let url = citation["url"] as? String {
+                        sources.insert(url)
+                        if !cited.contains(url) { cited.append(url) }
+                    }
                 }
+                if !cited.isEmpty { text += " [" + cited.joined(separator: "] [") + "]" }
             case "web_search_tool_result":
                 // On an error the content is one error object, not a list; it then adds no sources.
                 for result in block["content"] as? [[String: Any]] ?? [] {

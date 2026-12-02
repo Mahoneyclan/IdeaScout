@@ -60,7 +60,9 @@ struct PriceCheckTests {
          "stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":20,"server_tool_use":{"web_search_requests":2}}}
         """
         let parsed = try ClaudeClient.parseSearchReply(Data(reply.utf8))
-        #expect(parsed.text == "I'll search.A costs $9." && !parsed.paused && parsed.searches == 2)
+        // Each cited link stays beside its sentence, so the next step can give exact links (scans found 0 targets
+        // without them; 1 Dec 2026).
+        #expect(parsed.text == "I'll search.A costs $9. [https://b.example]" && !parsed.paused && parsed.searches == 2)
         #expect(parsed.sources == ["https://a.example/pricing", "https://b.example"])
         #expect(try ClaudeClient.parseSearchReply(Data(#"{"content":[],"stop_reason":"pause_turn"}"#.utf8)).paused)
         #expect(throws: SummarizerError.self) { try ClaudeClient.parseSearchReply(Data(#"{"content":[],"stop_reason":"refusal"}"#.utf8)) }

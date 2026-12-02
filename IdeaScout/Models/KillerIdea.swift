@@ -127,6 +127,11 @@ import SwiftData
     var salesPlanJSON: String = ""
     /// The kind of app it was judged as (`BuilderTool.AppType` raw value), for its yearly costs; empty uses the tool's.
     var appTypeRaw: String = ""
+    /// A quick idea's details and web look-up as JSON (see `QuickIdeas.Idea` and `quick`); empty for other ideas.
+    var quickJSON: String = ""
+    /// Whether the idea has had the full check (score, competitors, devil's advocate). Quick ideas are `false` until
+    /// checked; older ideas count as checked (new 2 Dec 2026).
+    var checked = true
 
     /// Saves or unsaves the idea. The caller saves the database.
     func toggleSaved() {
@@ -217,7 +222,10 @@ import SwiftData
     /// below new ones until they come back), then ideas the devil's advocate backed before ones it rejected (owner,
     /// 12 Nov 2026), then by killer score. Coming back on more days earns no bonus (owner, 13 Nov 2026), so a
     /// returning idea can't push a stronger new one down.
+    /// Quick ideas, which have no score yet, rank below checked ones, in the order the AI gave them.
     static func ranksAbove(_ a: KillerIdea, _ b: KillerIdea) -> Bool {
+        if a.checked != b.checked { return a.checked }
+        if !a.checked { return (a.quick?.rank ?? 0, b.lastSeen) < (b.quick?.rank ?? 0, a.lastSeen) }
         if a.engineVersion != b.engineVersion { return a.engineVersion > b.engineVersion }
         if a.criticRejected != b.criticRejected { return !a.criticRejected }
         return a.killerScore > b.killerScore
@@ -275,6 +283,12 @@ import SwiftData
     var improvement: IdeaImprover.Run? {
         get { Self.decode(improvementJSON) }
         set { improvementJSON = Self.encode(newValue) }
+    }
+
+    /// The quick idea's details and look-up, if it's a quick idea.
+    var quick: QuickIdeas.Idea? {
+        get { Self.decode(quickJSON) }
+        set { quickJSON = Self.encode(newValue) }
     }
 
     /// The idea before a kept improvement, if any.

@@ -28,10 +28,14 @@ struct KillerIdeaDetailView: View {
                 HStack {
                     Text(idea.title).font(.title3.bold())
                     Spacer()
-                    KillerScoreBadge(score: idea.killerScore)
+                    if idea.checked { KillerScoreBadge(score: idea.killerScore) }
                 }
-                KillerStatusLabel(score: idea.killerScore, rejected: idea.criticRejected)
-                IdeaKindTag(idea: idea)
+                if idea.checked {
+                    KillerStatusLabel(score: idea.killerScore, rejected: idea.criticRejected)
+                    IdeaKindTag(idea: idea)
+                } else {
+                    QuickTag()
+                }
                 if let improved = idea.improvedAt {
                     Label("Using the improved version, kept \(improved.formatted(date: .abbreviated, time: .omitted))",
                           systemImage: "checkmark.seal.fill")
@@ -40,31 +44,10 @@ struct KillerIdeaDetailView: View {
                 Text(idea.pitch)
             }
             // The answer first (usability review, 17 Nov 2026): why it's a killer idea, then the details.
-            if idea.engineVersion >= 1 {
-                IdeaPrinciplesSections(idea: idea)
+            if !idea.checked {
+                if let quick = idea.quick { QuickIdeaSections(quick: quick) }
             } else {
-                olderScores
-            }
-            Section("The opportunity") {
-                labelled("Who pays", idea.buyer)
-                if idea.engineVersion < 1 { labelled("Pricing", idea.pricing) }
-                if !idea.replaces.isEmpty { labelled("Replaces", idea.replaces) }
-                if !idea.channel.isEmpty { labelled("Where to find buyers", idea.channel) }
-                labelled("Why now", idea.whyNow)
-            }
-            Section("Test it in one week") {
-                Text(idea.oneWeekTest)
-            }
-            if idea.engineVersion < 1 {
-                Section {
-                    labelled("Strongest objection", idea.objection)
-                    labelled("Competitors", idea.competitors)
-                    labelled("Verdict", idea.verdict)
-                } header: {
-                    Text("Doubts")
-                } footer: {
-                    Text("From the devil's advocate: a second, sceptical AI that tries to knock the idea down.")
-                }
+                checkedSections
             }
             if !idea.evidence.isEmpty {
                 Section {
@@ -138,8 +121,39 @@ struct KillerIdeaDetailView: View {
                 dismiss()
             }
         }
-        .navigationTitle("Killer idea")
+        .navigationTitle(idea.checked ? "Killer idea" : "Idea")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// A checked idea's answer and details: the principles (or older scores), the opportunity, the one-week test and,
+    /// for older ideas, the doubts.
+    @ViewBuilder private var checkedSections: some View {
+        if idea.engineVersion >= 1 {
+            IdeaPrinciplesSections(idea: idea)
+        } else {
+            olderScores
+        }
+        Section("The opportunity") {
+            labelled("Who pays", idea.buyer)
+            if idea.engineVersion < 1 { labelled("Pricing", idea.pricing) }
+            if !idea.replaces.isEmpty { labelled("Replaces", idea.replaces) }
+            if !idea.channel.isEmpty { labelled("Where to find buyers", idea.channel) }
+            labelled("Why now", idea.whyNow)
+        }
+        Section("Test it in one week") {
+            Text(idea.oneWeekTest)
+        }
+        if idea.engineVersion < 1 {
+            Section {
+                labelled("Strongest objection", idea.objection)
+                labelled("Competitors", idea.competitors)
+                labelled("Verdict", idea.verdict)
+            } header: {
+                Text("Doubts")
+            } footer: {
+                Text("From the devil's advocate: a second, sceptical AI that tries to knock the idea down.")
+            }
+        }
     }
 
     /// Scores for ideas found before the principles (11 Nov 2026).

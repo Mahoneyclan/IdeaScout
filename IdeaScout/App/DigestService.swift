@@ -45,8 +45,12 @@ final class DigestService {
         var httpGet: @Sendable (URL) async throws -> Data = { try await HTTP.get($0) }
         /// The user's topics, used to group items by keyword when the AI fails.
         var topics: @MainActor () -> [String] = { AppSettings.topics }
-        /// Whether scans use the two-layer method (the test switch in Settings → Advanced); tests turn it on.
-        var twoLayer: @MainActor () -> Bool = { AppSettings.usesTwoLayerScan }
+        /// Whether scans may use the two-layer method. Always in the app: with Claude every scan is the two-layer scan, so
+        /// complaints and trends come from the searched area (owner, 1 Dec 2026). Tests of the classic scan turn it off.
+        var twoLayer: @MainActor () -> Bool = { true }
+        /// Whether scans of an area are quick scans (5 ideas, then the web look-up; owner, 2 Dec 2026). Always in the
+        /// app; tests of the older scans turn it off.
+        var quickIdeas: @MainActor () -> Bool = { true }
 
         /// The real app: settings, Keychain, StoreKit and notifications.
         static let live = Dependencies(
@@ -110,13 +114,14 @@ final class DigestService {
     /// The work runs in its own task, so it isn't cancelled if the screen that started it goes away
     /// (a view's `.task` is cancelled when the view disappears, which would stop the AI call).
     /// If a refresh is already running, waits for it instead of starting another.
-    /// - Parameter area: The area to scan: a saved one or a searched one; `nil` scans the first saved area (pulling down).
-    func refresh(area: String? = nil) async {
+    /// - Parameter area: The area to scan: a saved one or a searched one. The screens never pass an empty area (they
+    ///   ask for one first; owner, 1 Dec 2026); tests use an empty one for a scan that isn't about any area.
+    func refresh(area: String) async {
         if let running = refreshTask {
             await running.value
             return
         }
-        let area = (area ?? AppSettings.interestArea).trimmingCharacters(in: .whitespacesAndNewlines)
+        let area = area.trimmingCharacters(in: .whitespacesAndNewlines)
         scanningArea = area
         let task = Task { await performRefresh(area: area) }
         refreshTask = task
@@ -145,6 +150,11 @@ final class DigestService {
         // The checklist stays on screen after this, folded as "How it went", until the next refresh.
         defer { isRefreshing = false; stage = nil; live.finish() }
 
+        if let writer = quickWriter(area: area) {
+            await runQuickScan(area: area, writer: writer, replacing: existing, day: today, context: context)
+            return
+        }
+
         let trends: TrendResult
         let builtThemes: [ThemeBuilder.Built]
         if let clients = twoLayerClients(area: area) {
@@ -156,7 +166,9 @@ final class DigestService {
             let (items, fetchWarnings) = await collectItems(area: area)
             if Task.isCancelled { return }
             guard !items.isEmpty else {
-                lastError = fetchWarnings.isEmpty ? "No new projects found. Try again later." : fetchWarnings.joined(separator: "\n")
+                lastError = !fetchWarnings.isEmpty ? fetchWarnings.joined(separator: "\n")
+                    : AreaFocus.words(in: area).isEmpty ? "No new projects found. Try again later."
+                    : "Little found about \(area) in the free sources. Scans that search the web for your area need Claude."
                 live.set(1, .failed(fetchWarnings.isEmpty ? "nothing new was found. Try again later."
                                                          : "couldn't read any sources. Check your internet and try again."))
                 live.skip(from: 2, "nothing to work with")

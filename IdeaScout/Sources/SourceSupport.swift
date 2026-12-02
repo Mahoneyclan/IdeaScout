@@ -167,6 +167,19 @@ enum AreaFocus {
         return words.filter { $0.count >= 4 && !ignored.contains($0) }.map(stem).filter { seen.insert($0).inserted }
     }
 
+    /// Keeps only items about the area, so complaints and trends come from the searched area (owner, 1 Dec 2026: they
+    /// "need to be for the search area not random gibberish"): the user's own pain points, the area search, and items
+    /// that mention the area's words. A blank area, or one with no usable words, keeps everything.
+    /// - Parameters:
+    ///   - items: Items from every source.
+    ///   - area: The area being scanned.
+    /// - Returns: The items about the area, in their original order.
+    static func aboutArea(_ items: [FetchedItem], area: String) -> [FetchedItem] {
+        let words = words(in: area)
+        guard !words.isEmpty else { return items }
+        return items.filter { [.fieldNotes, .areaDiscussion].contains($0.source) || mentions($0, words) }
+    }
+
     /// Whether an item's title or detail mentions any of the words.
     /// - Parameters:
     ///   - item: A fetched item.

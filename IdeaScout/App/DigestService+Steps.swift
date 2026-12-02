@@ -17,7 +17,7 @@ extension DigestService {
         let since = Self.windowStart(days: AppSettings.trendWindowDays)
         let painSince = Self.windowStart(days: AppSettings.painWindowDays)
         let (fetched, warnings) = await fetchAll(since: since, painSince: painSince, topics: AppSettings.topics, area: area)
-        let useful = fetched.filter { $0.source == .fieldNotes || ProductFilter.isProductShaped($0) }
+        let useful = AreaFocus.aboutArea(fetched.filter { $0.source == .fieldNotes || ProductFilter.isProductShaped($0) }, area: area)
         return (Self.selectBySignal(useful, maxItems: AppSettings.claudeMaxItems,
                                     areaWords: AreaFocus.words(in: area)), warnings)
     }
