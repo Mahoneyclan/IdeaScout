@@ -77,10 +77,14 @@ LOOKUP_SCHEMA = {"type": "object", "properties": {"ideas": {"type": "array", "it
 def structured(client, model, system, prompt, schema):
     """One structured call, as ClaudeClient.requestBody sends it."""
     extra = {"output_config": {"effort": "low", "format": {"type": "json_schema", "schema": schema}}}
+    headers = {}
     if not model.startswith("claude-haiku"):
         extra["fallbacks"] = "default"
+        headers["anthropic-beta"] = "server-side-fallback-2026-07-01"  # as ClaudeClient sends it
     reply = client.messages.create(model=model, max_tokens=32000, system=system,
-                                   messages=[{"role": "user", "content": prompt}], extra_body=extra)
+                                   messages=[{"role": "user", "content": prompt}], extra_body=extra,
+                                   extra_headers=headers,
+                                   timeout=300)  # the SDK requires a timeout for a non-streamed 32k reply
     return reply.model_dump()
 
 
@@ -159,7 +163,8 @@ def main():
 
     start = time.time()
     prompt = "Area: " + args.area + "\n" + "\n".join(f"{n}. {i['title']}: {i['pitch']}" for n, i in enumerate(ideas, 1))
-    text, sources, replies = search(client, swift_text("lookUpInstructions"), prompt, 5)
+    searches_allowed = int(re.search(r"static let lookUpSearches = (\d+)", SWIFT).group(1))
+    text, sources, replies = search(client, swift_text("lookUpInstructions"), prompt, searches_allowed)
     searches = sum((r["usage"].get("server_tool_use") or {}).get("web_search_requests", 0) for r in replies)
     sites = sorted({site(s) for s in sources})
     print(f"\n== Step 2a: web search in {time.time() - start:.1f}s: {searches} searches, {len(sources)} pages from "
