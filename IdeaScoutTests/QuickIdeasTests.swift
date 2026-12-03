@@ -130,3 +130,18 @@ extension RefreshRoutineTests {
         #expect(try digests(h).isEmpty && h.service.lastError?.contains("the AI gave no ideas") == true)
     }
 }
+
+/// The example ideas shown before an AI is set up (owner, 3 Dec 2026): fixed text that must stay valid, because a size
+/// or tool the app doesn't know shows nothing, and a repeated title would confuse the list.
+@Test func exampleIdeasAreValidAndMarkedUnchecked() {
+    let examples = ExampleIdeas.all
+    #expect(examples.count >= 3)
+    #expect(Set(examples.map { KillerIdea.key(for: $0.idea.title) }).count == examples.count)
+    for example in examples {
+        let idea = example.idea
+        #expect(QuickIdeas.sizes.contains(idea.size) && QuickIdeas.tools.contains(idea.tool), "\(idea.title)")
+        #expect((3...QuickIdeas.maxFeatures).contains(idea.features.count), "\(idea.title)")
+        #expect(!idea.looked && idea.closest == nil && idea.voices.isEmpty, "examples never claim web findings")
+        #expect(example.prompt.contains(idea.title) && !example.prompt.contains("\\"), "\(idea.title)")
+    }
+}

@@ -1,6 +1,7 @@
 // ScreenshotTests.swift
-// Takes the App Store screenshots (owner, 17 Nov 2026) in sealed test mode with made-up sample data: the Ideas list,
-// an idea's "Why it's a killer idea", a refresh in progress, Reimagine an app, the starter kit, and Support. It runs
+// Takes the App Store screenshots (owner, 17 Nov 2026; quick ideas for build 8, 3 Dec 2026) in sealed test mode with
+// made-up sample data: a scan's quick ideas, an idea, what the web look-up found, Start building, Reimagine an app, and
+// Support. It runs
 // only when asked (environment IDEASCOUT_SCREENSHOTS=1, passed as TEST_RUNNER_IDEASCOUT_SCREENSHOTS=1 to xcodebuild),
 // so normal test runs skip it. Each screenshot is attached to the test result, named for its order.
 
@@ -53,36 +54,44 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-ui-testing", "-ui-skip-welcome", "-ui-screenshots", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
 
-        // 1. The Ideas list, after a scan (there's no scan at launch; owner, 29 Nov 2026).
+        // 1. A scan's quick ideas, with the web look-up's closest app (quick ideas; owner, 3 Dec 2026: build 8).
         scan(app)
         let idea = element(app, containing: "NudgeBill")
         XCTAssertTrue(idea.waitForExistence(timeout: 40))
+        XCTAssertTrue(element(app, containing: "Closest app:").waitForExistence(timeout: 40))
         sleep(2)
         shot(app, "1-ideas")
 
-        // 2. Why it's a killer idea.
+        // 2. The idea: the problem, who it's for, the money and the build.
+        for _ in 0..<4 where !idea.isHittable { app.swipeUp() }
         idea.tap()
-        XCTAssertTrue(element(app, containing: "Why it's a killer idea").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, containing: "Problem it solves").waitForExistence(timeout: 10))
         sleep(1)
         shot(app, "2-idea")
 
-        // 5 (taken now, shown later). The starter kit, made by the scripted AI.
+        // 3. What the web look-up found, with links.
+        let web = element(app, containing: "On the web")
+        for _ in 0..<6 where !web.isHittable { app.swipeUp() }
+        sleep(1)
+        shot(app, "3-on-the-web")
+
+        // 4. Start building: the first prompt, made by the scripted AI.
         button(app, startingWith: "Start building").tap()
         let make = button(app, startingWith: "Make build plan")
         XCTAssertTrue(make.waitForExistence(timeout: 10))
         make.tap()
         XCTAssertTrue(button(app, startingWith: "Share first prompt").waitForExistence(timeout: 20))
         sleep(1)
-        shot(app, "5-starter-kit")
-        // Back to the Ideas list by restarting (the back button differs between iPhone and iPad layouts).
+        shot(app, "4-start-building")
+        // Back to the home page by restarting (the back button differs between iPhone and iPad layouts).
         app.terminate()
         app.launch()
-        if !element(app, containing: "NudgeBill").waitForExistence(timeout: 5) { scan(app) }
-        XCTAssertTrue(element(app, containing: "NudgeBill").waitForExistence(timeout: 40))
 
-        // 4. Reimagine an app: explained, with a way to reimagine it chosen.
+        // 5. Reimagine an app: explained, with a way to reimagine it chosen.
         // Opened from "Recent apps" (test mode saves a sample run), so no typing is needed.
-        app.buttons["Reimagine an app"].firstMatch.tap()
+        let reimagine = app.buttons["Reimagine an app"].firstMatch
+        XCTAssertTrue(reimagine.waitForExistence(timeout: 10))
+        reimagine.tap()
         let recent = element(app, containing: "TaskTidy")
         XCTAssertTrue(recent.waitForExistence(timeout: 10))
         recent.tap()
@@ -91,21 +100,8 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(direction.waitForExistence(timeout: 10))
         direction.tap()
         sleep(1)
-        shot(app, "4-reimagine")
+        shot(app, "5-reimagine")
         app.buttons["Close"].firstMatch.tap()
-
-        // 3. A scan in progress, step by step (test mode pauses at the devil's advocate).
-        let box = app.textFields["areaBox"]
-        box.tap()
-        box.typeText("invoicing")
-        app.buttons["scanButton"].tap()
-        let refresh = app.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Scan ('")).firstMatch
-        XCTAssertTrue(refresh.waitForExistence(timeout: 5))
-        refresh.tap()
-        XCTAssertTrue(element(app, containing: "Testing each idea").waitForExistence(timeout: 20))
-        element(app, containing: "Come up with ideas").tap()   // open step 3 to show the draft ideas
-        sleep(1)
-        shot(app, "3-refresh")
 
         // 6. Support IdeaScout, at the bottom of Settings.
         tab(app, "Settings").tap()

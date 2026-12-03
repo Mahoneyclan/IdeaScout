@@ -39,6 +39,8 @@ struct IdeasHomeView: View {
                         .accessibilityAddTraits(.isHeader)
                     if canScan { searchBox } else { setUpAI }
                     tiles
+                    // Before any AI is set up, examples show what a scan gives (owner, 3 Dec 2026: build 8 plan).
+                    if !canScan { ExampleIdeasSection() }
                     recent
                     NavigationLink { AllIdeasView() } label: {
                         Label("See all ideas", systemImage: "list.number").frame(minHeight: 44)
