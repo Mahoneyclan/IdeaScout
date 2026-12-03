@@ -24,3 +24,6 @@ store/LISTING.md
 *.pem
 *.key
 *.mobileprovision
+
+# Python caches (tools/scan_probe.py)
+__pycache__/

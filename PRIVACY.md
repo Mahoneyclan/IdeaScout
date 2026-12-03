@@ -1,6 +1,6 @@
 # IdeaScout Privacy Policy
 
-_Last updated: [DATE]_
+_Last updated: 3 December 2026_
 
 IdeaScout ("the app") is made by Mahoneyclan, a hobby developer ("we"). This policy explains what happens to your information when you use the app.
 
@@ -11,7 +11,7 @@ IdeaScout ("the app") is made by Mahoneyclan, a hobby developer ("we"). This pol
 - If you choose a **cloud AI provider**, the app sends certain information **directly from your iPhone to that provider**, using **your own API key**, and only after you agree.
 
 ## Information sent to the AI provider you choose
-To produce your daily ideas, when you use a cloud AI provider (for example Anthropic Claude, OpenAI ChatGPT, Google Gemini, xAI Grok, DeepSeek, Alibaba Qwen, Z.ai GLM, Moonshot Kimi or Xiaomi MiMo) the app sends:
+To come up with app ideas, when you use a cloud AI provider (for example Anthropic Claude, OpenAI ChatGPT, Google Gemini, xAI Grok, DeepSeek, Alibaba Qwen, Z.ai GLM, Moonshot Kimi or Xiaomi MiMo) the app sends:
 - The text you enter in **About me**, **Interest area** and **My pain points**
 - **Public posts and listings** the app collected (for example Hacker News posts and comments, App Store reviews, WordPress plugin reviews and government contract notices)
 - Your **notes on a saved project**, when you ask for variant suggestions
@@ -22,6 +22,16 @@ The app shows which company receives this, and the country where it's based, and
 What the provider does with this information is governed by **its own privacy policy and terms**, under your account with that provider. We recommend reading them.
 
 If you choose **Apple (on-device)**, nothing is sent to any AI provider: processing happens on your device.
+
+## Web searches (Claude only)
+If you use Claude, some features ask Anthropic to search the web for you. Anthropic runs the search, under its own privacy policy, using words from what you typed or chose:
+- **Ideas for an area:** after the app suggests ideas, Anthropic searches for the closest existing apps and for what people say about them, using your search area and each idea's title and one-line description.
+- **Price check:** Anthropic searches for competitors' prices, using your idea's title and description.
+- **Reimagine an app:** Anthropic searches for that app's prices, features and complaints, and for similar apps others have built, using its name, the link you pasted (unless it's an App Store link) and your interest area.
+
+Results show links to the pages found. If you tap one, it opens in your browser, and that website sees your visit like any other.
+
+Other AI providers don't search the web in IdeaScout.
 
 ## Syncing between your devices
 If you're signed in to iCloud, the app keeps your scans, ideas, saved projects, your About me, interest area, pain points and app choices, and a record of what your AI use cost, in **your own private iCloud storage**, so they're the same on your iPhone and iPad. This is stored by Apple in your account under Apple's privacy policy; we have no access to it. Your API keys and the agreements you gave to AI providers are not synced. **Delete all my data** (Settings → About & privacy) also deletes the copies in iCloud and on your other devices. If you're not signed in to iCloud, everything stays on the device.

@@ -199,15 +199,22 @@ enum AIProvider: String, CaseIterable, Identifiable, Sendable {
              ModelOption(id: "claude-fable-5-2", label: "Claude Fable 5.2 (most capable, 4× cost)",
                          price: ModelPrice(input: 8, output: 40, cachedInput: 0.2))]
         case .openai:
-            [ModelOption(id: "gpt-6.1-sol", label: "GPT-6.1 Sol", price: ModelPrice(input: 2, output: 10, cachedInput: 0.1)),
-             ModelOption(id: "gpt-6-astra", label: "GPT-6 Astra (most capable)", price: ModelPrice(input: 10, output: 50, cachedInput: 1))]
+            [ModelOption(id: "gpt-6.2-sol", label: "GPT-6.2 Sol", price: ModelPrice(input: 2, output: 10, cachedInput: 0.1)),
+             ModelOption(id: "gpt-6.2-astra", label: "GPT-6.2 Astra (most capable)", price: ModelPrice(input: 8, output: 40, cachedInput: 0.4)),
+             // Older models stay listed (not retired) so a saved choice keeps its own price.
+             ModelOption(id: "gpt-6.1-sol", label: "GPT-6.1 Sol (older)", price: ModelPrice(input: 2, output: 10, cachedInput: 0.1)),
+             ModelOption(id: "gpt-6-astra", label: "GPT-6 Astra (older)", price: ModelPrice(input: 10, output: 50, cachedInput: 1))]
         case .gemini:
-            [ModelOption(id: "gemini-4-argon", label: "Gemini 4 Argon", price: Self.geminiArgonPrice()),
+            // Gemini 4 Argon is retired on 15 Dec 2026 (Google routes it to Carbon at Carbon's price); a saved Argon
+            // choice is priced as the first model here, Carbon.
+            [ModelOption(id: "gemini-4-carbon", label: "Gemini 4 Carbon", price: ModelPrice(input: 4, output: 20, cachedInput: 0.2)),
+             ModelOption(id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (cheaper)", price: ModelPrice(input: 1.5, output: 7.5, cachedInput: 0.075)),
              // Gemma runs on the same Google service and key. It doesn't take system instructions or a JSON setting.
              ModelOption(id: "gemma-4-31b-it", label: "Gemma 4 31B (open, free within limits)", price: ModelPrice(input: 0, output: 0),
                          capabilities: ModelCapabilities(json: .prompt, reasoningEffort: false, systemMessage: false))]
         case .grok:
-            [ModelOption(id: "grok-4.3", label: "Grok 4.3", price: ModelPrice(input: 1.25, output: 2.5, cachedInput: 0.2))]
+            [ModelOption(id: "grok-4.7", label: "Grok 4.7", price: ModelPrice(input: 2, output: 6, cachedInput: 0.5)),
+             ModelOption(id: "grok-4.3", label: "Grok 4.3 (cheaper)", price: ModelPrice(input: 1.25, output: 2.5, cachedInput: 0.2))]
         case .deepseek:
             [ModelOption(id: "deepseek-flash", label: "DeepSeek V4.1", price: ModelPrice(input: 0.3, output: 1.2))]
         case .qwen:
@@ -225,17 +232,6 @@ enum AIProvider: String, CaseIterable, Identifiable, Sendable {
 
     /// The default model: the first in `models`.
     var recommendedModel: String { models.first?.id ?? "" }
-
-    /// Gemini 4 Argon's price: introductory until 1 December 2026 (UTC), then doubled. Evaluated when the model
-    /// list is read, so a running app picks up the new price after a relaunch.
-    /// - Parameter date: The moment to price for; tests pass dates either side of the switch.
-    /// - Returns: The introductory price before 1 December 2026 (UTC), the standard price from then on.
-    static func geminiArgonPrice(on date: Date = .now) -> ModelPrice {
-        // Safe to unwrap: a fixed, valid Gregorian date in a fixed time zone always resolves.
-        let end = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(identifier: "UTC"),
-                                 year: 2026, month: 12, day: 1).date!
-        return date < end ? ModelPrice(input: 2, output: 10, cachedInput: 0.1) : ModelPrice(input: 4, output: 20, cachedInput: 0.2)
-    }
 
     // MARK: - How to call the OpenAI-compatible providers
 

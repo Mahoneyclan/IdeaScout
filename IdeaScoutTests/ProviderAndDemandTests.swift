@@ -131,9 +131,9 @@ struct ProviderChoiceTests {
         #expect(AIProvider.claude.recommendedModel == ScanStep.mixedModel, "Mixed is the default (owner, 13 Nov 2026)")
         #expect(AIProvider.claude.models.map(\.id)
                 == [ScanStep.mixedModel, "claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-fable-5-2"])
-        #expect(AIProvider.openai.recommendedModel == "gpt-6.1-sol")
+        #expect(AIProvider.openai.recommendedModel == "gpt-6.2-sol")
         #expect(Set(AIProvider.allCases.compactMap(\.keychainKey)).count == 9)
-        #expect(AIProvider.grok.recommendedModel == "grok-4.3")
+        #expect(AIProvider.grok.recommendedModel == "grok-4.7")
         #expect(AIProvider.deepseek.recommendedModel == "deepseek-flash")
         #expect(AIProvider.gemini.models.map(\.id).contains("gemma-4-31b-it"))
         #expect(AIProvider.kimi.country == "China" && AIProvider.claude.country == "USA")
@@ -174,7 +174,7 @@ struct ProviderChoiceTests {
         let messages = try #require(body["messages"] as? [[String: String]])
         #expect(messages.count == 1 && messages[0]["role"] == "user")
         #expect(messages[0]["content"]?.hasPrefix("sys") == true && messages[0]["content"]?.hasSuffix("hi") == true)
-        let argon = OpenAICompatibleClient.requestBody(provider: .gemini, model: "gemini-4-argon", system: "s", prompt: "p",
+        let argon = OpenAICompatibleClient.requestBody(provider: .gemini, model: "gemini-4-carbon", system: "s", prompt: "p",
                                                        schema: schema, effort: "high")
         #expect((argon["response_format"] as? [String: Any])?["type"] as? String == "json_schema")
         let kimi = OpenAICompatibleClient.requestBody(provider: .kimi, model: "kimi-k3", system: "s", prompt: "p", schema: schema, effort: "high")
@@ -203,13 +203,6 @@ struct ProviderChoiceTests {
         #expect(abs(decoded.cost - 4.0) < 0.0001)   // Claude price for entries without stored dollars
         let mixed = decoded + UsageTracker.Usage(input: 1_000_000, calls: 1, dollars: 2.0)
         #expect(abs(mixed.cost - 6.0) < 0.0001)
-    }
-
-    @Test func geminiIntroductoryPriceEnds() {
-        let nov = ISO8601DateFormatter().date(from: "2026-11-15T00:00:00Z")!
-        let dec = ISO8601DateFormatter().date(from: "2026-12-02T00:00:00Z")!
-        #expect(AIProvider.geminiArgonPrice(on: nov).input == 2)
-        #expect(AIProvider.geminiArgonPrice(on: dec).input == 4)
     }
 
     @Test func digestQualityTreatsEveryCloudAIAlike() {
