@@ -84,13 +84,16 @@ import SwiftData
     var starterKitMadeAt: Date?
     /// The model ID that made the starter kit.
     var starterKitModel: String = ""
-    /// The last "Improve this idea" run as JSON (see `IdeaImprover.Run` and `improvement`), or empty.
+    /// The last "Fix weak spots" check as JSON (see `WeakSpots.Run` and `weakSpots`), or empty. Held "Improve this
+    /// idea" runs until 4 Dec 2026; those no longer read. The name is permanent.
     var improvementJSON: String = ""
-    /// "Shape this idea" rounds as JSON (see `IdeaShaper.Run` and `shapeRun`), or empty. New 29 Nov 2026.
+    /// The picked features as JSON (see `FeaturePicker.Picks` and `picks`), or empty. Held "Shape this idea" rounds
+    /// from 29 Nov to 4 Dec 2026; those no longer read. The name is permanent.
     var shapeJSON: String = ""
-    /// The idea as it was before a kept improvement, as JSON (see `IdeaVersion`), for "Undo"; empty when not improved.
+    /// Unused since 4 Dec 2026 (held the idea before a kept "Improve this idea" version); kept because stored names
+    /// are permanent and older builds on the user's other devices still read it.
     var originalVersionJSON: String = ""
-    /// When an improved version was kept; `nil` when the idea shows the AI's original.
+    /// When a weak-spot fix was last used; `nil` when the idea has no fixes in use.
     var improvedAt: Date?
     // Five principles (owner, 11 Nov 2026). Ideas found before have engineVersion 0 and keep their old score.
     /// 1 for ideas judged on the five principles; 0 for older ideas.
@@ -279,22 +282,10 @@ import SwiftData
         title.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
-    /// The last improvement run, if any.
-    var improvement: IdeaImprover.Run? {
-        get { Self.decode(improvementJSON) }
-        set { improvementJSON = Self.encode(newValue) }
-    }
-
     /// The quick idea's details and look-up, if it's a quick idea.
     var quick: QuickIdeas.Idea? {
         get { Self.decode(quickJSON) }
         set { quickJSON = Self.encode(newValue) }
-    }
-
-    /// The idea before a kept improvement, if any.
-    var originalVersion: IdeaVersion? {
-        get { Self.decode(originalVersionJSON) }
-        set { originalVersionJSON = Self.encode(newValue) }
     }
 
     /// Saved text that can't be read shows as "none"; the rest of the idea is unaffected.

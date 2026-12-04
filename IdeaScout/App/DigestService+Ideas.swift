@@ -30,7 +30,7 @@ extension DigestService {
     /// Adds new killer ideas, or updates ones that came back. An idea matches an existing one by the AI's `same_as`
     /// title or by its own title. A dismissed idea is left alone unless the new proposal cites evidence it didn't
     /// have; then it returns, labelled "Back with new evidence" (owner's decision, 13 Nov 2026). Coming back records
-    /// the day, and the new text replaces any kept improvement.
+    /// the day, and the new text replaces any weak-spot fixes.
     /// Two results with the same title in one batch become one idea (the later one updates the earlier), because the
     /// key is unique and a second insert would silently replace the first.
     func mergeKillerIdeas(_ results: [KillerEngine.Result], items: [FetchedItem], area: String = "", context: ModelContext) {
@@ -78,10 +78,10 @@ extension DigestService {
             idea.criticRejected = !r.survives
             idea.payEvidenceCount = result.payEvidence
             idea.salesPlan = result.salesPlan; idea.appTypeRaw = result.appType.rawValue
-            // The scan's new version replaces any kept improvement, so there's nothing left to undo.
+            // The scan's new version replaces any weak-spot fixes, so there's nothing left to undo.
             idea.improvedAt = nil
             idea.originalVersionJSON = ""
-            idea.improvementJSON = ""   // its versions were scored for the old text, maybe on the older scale
+            idea.improvementJSON = ""
             if !evidence.isEmpty {
                 idea.evidenceTitles = evidence.map(\.title)
                 idea.evidenceURLs = evidence.map(\.url.absoluteString)

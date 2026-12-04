@@ -1,13 +1,13 @@
 // KillerIdeaDetailView.swift
 // The idea detail screen, the answer first (usability review, 17 Nov 2026): the pitch, why it's a killer idea (the
-// tests, price against competitors, the money, doubts), then the opportunity, one-week test and evidence, with
-// Improve and Dismiss at the bottom and "Start building" as the main action.
+// tests, price against competitors, the money, doubts), then the opportunity, one-week test and evidence. Built around
+// three actions (owner, 4 Dec 2026): Pick features, Fix weak spots (quick ideas) and "Plan the build", the main one.
 
 import SwiftUI
 import SwiftData
 
 /// Everything about one idea: the opportunity, one-week test, devil's advocate, scores, evidence links,
-/// with a pinned "Start building" button. The bookmark in the toolbar saves it.
+/// with a pinned "Plan the build" button. The bookmark in the toolbar saves it.
 struct KillerIdeaDetailView: View {
     /// The idea shown; bindable so saving updates the screen.
     @Bindable var idea: KillerIdea
@@ -36,16 +36,15 @@ struct KillerIdeaDetailView: View {
                 } else {
                     QuickTag()
                 }
-                if let improved = idea.improvedAt {
-                    Label("Using the improved version, kept \(improved.formatted(date: .abbreviated, time: .omitted))",
-                          systemImage: "checkmark.seal.fill")
+                if idea.weakSpots?.original != nil {
+                    Label("Weak spots fixed. Undo them in Fix weak spots.", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                 }
                 Text(idea.pitch)
             }
             // The answer first (usability review, 17 Nov 2026): why it's a killer idea, then the details.
             if !idea.checked {
-                if let quick = idea.quick { QuickIdeaSections(quick: quick) }
+                if let quick = idea.quickAsPicked { QuickIdeaSections(quick: quick) }
             } else {
                 checkedSections
             }
@@ -66,19 +65,19 @@ struct KillerIdeaDetailView: View {
             }
             Section {
                 NavigationLink {
-                    ShapeIdeaView(idea: idea)
+                    PickFeaturesView(idea: idea)
                 } label: {
-                    Label(idea.shapeRun == nil ? "Shape this idea" : "Shape this idea: continue", systemImage: "wand.and.stars")
-                        .frame(minHeight: 44)
+                    Label("Pick features", systemImage: "checklist").frame(minHeight: 44)
                 }
-                .accessibilityHint("Short rounds that grow and trim the idea before you build it")
-                NavigationLink {
-                    ImproveIdeaView(idea: idea)
-                } label: {
-                    Label(idea.improvedAt == nil ? "Improve this idea" : "Improve again or undo", systemImage: "arrow.up.circle")
-                        .frame(minHeight: 44)
+                .accessibilityHint("Keep, cut or add features before you plan the build")
+                if idea.quick != nil {
+                    NavigationLink {
+                        FixWeakSpotsView(idea: idea)
+                    } label: {
+                        Label("Fix weak spots", systemImage: "bandage").frame(minHeight: 44)
+                    }
+                    .accessibilityHint("An AI names the idea's weakest points and suggests fixes; you choose which to use")
                 }
-                .accessibilityHint("AI rewrites answer the devil's advocate; you choose which version to keep")
                 if !idea.isDismissed {
                     Button("Dismiss this idea", systemImage: "eye.slash", role: .destructive) { confirmDismiss = true }
                         .frame(minHeight: 44)
@@ -92,7 +91,7 @@ struct KillerIdeaDetailView: View {
             NavigationLink {
                 StarterKitView(idea: idea)
             } label: {
-                Label("Start building", systemImage: "hammer")
+                Label("Plan the build", systemImage: "list.bullet.clipboard")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)

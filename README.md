@@ -2,12 +2,12 @@
 
 ## About the app
 
-IdeaScout is a free iPhone and iPad app for people who want to build and sell a small app of their own with an AI coding tool.
+IdeaScout is a free iPhone and iPad app that helps you find an app idea you'd actually enjoy building yourself with an AI coding tool.
 
-- Every day it reads public complaints and listings (App Store and WordPress plugin reviews, Hacker News and more) and suggests app ideas in your area, each with a buyer, a price at most a quarter of the competition's, and where to find customers.
-- A second, sceptical AI tries to knock every idea down first. Each idea shows why it passes four simple tests, and comes with a starter kit you can paste into your coding tool.
-- "Reimagine an app" explains an app you name, then suggests gaps beside it that you could fill.
-- It uses the AI you choose, with your own key, shows the cost before every paid step and has a daily spending limit.
+- Type an area you know and get 5 ideas in a few seconds: the problem each solves, who it's for, key features, how it could make money, how big a job it is and which tool suits it.
+- With Claude, it searches the web for the closest app already out there and what real people say about the problem, with links. If nothing turns up, it says so.
+- Pick features and Fix weak spots help you tweak an idea, then Plan the build gives you a first prompt to paste into your coding tool. IdeaScout doesn't build the app itself.
+- It uses the AI you choose, with your own key, shows the cost before every scan and has a daily spending limit.
 
 ## Get help
 
@@ -34,93 +34,47 @@ See the [privacy policy](PRIVACY.md).
 
 # How it works (for developers)
 
-An iPhone and iPad app. IdeaScout finds the killer app idea in your interest area that you can vibe-code yourself and sell for a quarter of what competitors charge, or less. It must make money even if only a small group of customers ever buys it. Growth is a bonus, not the goal. Each idea comes with a starter kit to build it.
-
-An idea is killer only if it passes these tests:
-1. **Must be vibe-codable:** one person can build all of it with their AI coding tool, as a web app or an iPhone/iPad app. Any idea that fails this is dropped before you see it.
-2. **People will pay for it:** they already pay for an app that does this, or pay for a workaround such as a pricier tool, a service or their own time.
-3. **Real pain:** people complain about the apps they use for this (too expensive, too bloated, or missing the one thing they need), or that no app does it.
-4. **Sales cover the build cost:** the likely sales from a small number of customers, found in a named place where they already look, recover the build cost and then keep making money.
-
-The devil's advocate also asks: would the competitors follow, what stops another vibe coder copying it, and will customers keep paying? Each idea says which features to keep and which to leave out compared with the competitors, to size and price it. The recommended price is at most 25% of the cheapest competitor's comparable plan: a fixed rule applied in code, not a scored test (owner, 16 Nov 2026; it replaced the half-price test).
-
-Native Swift / SwiftUI / SwiftData. No backend: everything runs on the phone.
+An iPhone and iPad app (Swift, SwiftUI, SwiftData) that helps someone find an app idea they can build themselves with an AI coding tool. Inspiration comes first: a scan gives 5 ideas in seconds, and anything heavier is optional. No backend: everything runs on the device, and AI calls go straight to the provider the user chose, with their own key. [ARCHITECTURE.md](ARCHITECTURE.md) has the full map.
 
 ## What it does
 
-- **Ideas** (opens first): a leaderboard of killer ideas and ideas that are almost there, with today's refresh status at the top. During a refresh, a **Today's refresh** checklist lists all five steps from the start (read the sources, find complaints and trends, come up with ideas, devil's advocate checks them, check competitor prices). Each shows waiting, working, done, skipped or didn't work (an icon and a word), a one-line result, and opens for detail; skipped or failed steps say why, and VoiceOver announces each finished step. Afterwards it folds into a "How it went" row until the next refresh. Ideas rank on their score alone; one that comes back shows how many days it was seen. The AI is asked for new ideas, not repeats. Each card shows its weakest score; swipe left, or use **Dismiss this idea** at the bottom of the idea, to dismiss it (with confirmation). With no ideas, the tab says why (no cloud AI key, the spending limit, or nothing passed) and what to do. A dismissed idea comes back only if a later scan cites evidence it didn't have, marked "Back with new evidence".
-- **Killer ideas:** your chosen AI proposes 5 ideas from the trends and common complaints (pain clusters), all in your interest area (if set) and of the kind of app you chose in Settings (iPhone & iPad app, or web app), built with your chosen coding tool. Each names a buyer, the one job it does, features to keep and to leave out compared with the competitors, 1–3 competitors with their cheapest comparable plan, a recommended price per month, where buyers already look, and its evidence. A second, sceptical pass checks the competitors and prices, estimates build days and likely first-year customers, and answers three questions: would competitors follow, what stops copying, will customers keep paying. The app's code caps the recommended price at 25% of the cheapest competitor's comparable plan (a higher price, or none, is set to the cap; with no paid competitor there's no cap), then judges each idea on the **four principles**: vibe-codable (a must: anything else is dropped), people will pay, real pain, and sales cover the build cost (a first year of sales: the build, yearly costs such as hosting (Apple's developer fee isn't counted), each customer's running cost, and whether the app is sold once or by subscription, counting half the AI's customer guess to be cautious, with customers arriving evenly and subscribers leaving; scored on payback and held back by a weak sales channel). Each idea says whether to sell it once or by subscription, and why. The killer score is their average; up to 3 a day are kept and marked **Killer** or **Almost there**, with the score shown out of 5. The idea screen puts the answer first: why it's a killer idea (the four tests), price against competitors, the money (the working behind "Show the sums") and the doubts, then the opportunity, one-week test and evidence, with Improve and Dismiss at the bottom. Without matching evidence, pain and willingness to pay can't score above 3; a 5 needs two different supporting items. "People will pay" passes only with proof (a paid competitor, or posts showing people pay); without it, it shows "No proof yet". A coloured tag shows whether an idea undercuts competitors (blue) or fills a gap (purple), and a line under the competitors says how the price compares with the 25% cap. Ideas found before the principles keep their older score, are marked "older scoring" and rank below new ones.
-- **Starter kit:** on an idea, one AI request (cost shown first, counts towards the daily limit) plans the first version: a one-paragraph spec, the screens, the data it stores, a cheap stack for one person with a rough running cost, what to leave out, the first slice with checks, and rules for the coding tool. It's saved on the idea. Pick Claude Code, Cursor, Replit or Lovable and **Copy prompt** (then paste it into the tool) or **Share…**: the kit as a prompt worded for that tool (rewording is free, on the phone; the share sheet includes Copy). Making it again asks first.
-- **Reimagine an app:** on the Ideas tab, in steps, each shown as soon as it's ready. **0)** Paste a link to the app (its App Store page via Share → Copy Link, its website or GitHub page) or type its name, plus an optional note on what bugs you about it or who you'd build for (counted as your own pain point). **1) About this app:** Claude's web search (up to 7 searches, never Apple's or Replit's sites) explains what it does, who it's for, its plans, what people like and complain about (and who complains), the alternatives and what solo builders already made, each with its link; with an App Store link, the app's recent 1–2 star reviews are also read from Apple's public review feed (the one the daily App Store source uses; Apple's search and pages are never used). **2) Ways to reimagine it:** up to 4 directions, each a group of people and a job the app serves badly, kept only when at least two different sources back it ("No clear gap found" otherwise); you pick one or write your own. **3) Your idea:** a short web check of that group, then one idea for it with a "Compared with what they use now" list, judged by the devil's advocate, price-checked and capped at 25%. A backed idea is saved, marked "Gap spotted in …"; a rejected one shows why and is saved only if you tap "Save anyway". Research is kept on this device (the last 10 apps), so another direction costs no new research. Claude only; each step's cost is shown first (about $0.13 for steps 1–2 and $0.15 for step 3 with Mixed, upper guides) and counts towards the daily limit.
-- **Web price check:** with Claude, each refresh looks up the kept ideas' competitors and cheapest plans on the web (Claude Haiku 5.5 with web search: up to 3 searches per idea, then a cheap call to format the answer; about $0.10 a refresh at most, included in the refresh estimate and the daily limit). A price counts as checked only if its link is a page the search really returned; checked prices show their link, and the 25% price cap is worked out from them. With other providers, or if the check fails, prices stay "unconfirmed" and the refresh carries on.
-- **Improve this idea:** on an idea, up to 3 rounds (cost shown first as an upper guide, counts towards the daily limit). Each round the AI rewrites the idea to answer the devil's advocate's strongest objection, then the devil's advocate scores the rewrite. It stops when the score stops rising, reaches the quality bar, the rewrite is rejected, or after 3 rounds. Pain and willingness to pay can't rise above the original's, because a rewrite adds no new evidence. It's reached from the button under the idea's pitch. On iPad at full or wide width, the original and a chosen round are shown side by side, row by row, with changed rows marked "Changed" and the rest "(same)". Every version is shown beside the original, and the one in use is marked **In use**; nothing changes until you tap **Keep this version**, which confirms the score change, and **Undo improvement** puts the original back. If the daily scan proposes the idea again, its new text replaces the kept improvement.
-- **History:** one row per day with its best idea and common complaints; tap a day for that day's ideas, common complaints and trends.
-- **Saved:** ideas you've bookmarked (bookmark button, or swipe right in Ideas) and projects you've starred, with notes, AI-suggested monetisable variants, and a copyable "flesh out this idea" prompt.
-- **Settings:** About me, interest area, your AI coding tool (it decides the app type: Claude Code or Cursor for on-device iPhone/iPad apps, Lovable or Replit for web apps), My pain points and the daily digest time up front; under **Advanced**: sources and topics, scan windows, items the AI reads, quality bar and ranking weights, and AI provider, model, key, costs and daily limit.
-- **Refreshing:** pull down on Ideas or History (or tap ↻ in the top bar). Every refresh asks first in a pop-up showing its estimated cost and today's spending, because a refresh costs money and a pull is easy to make by accident.
+- **Ideas tab** (Google-search style): the app's name, one search box, the user's saved areas (up to 4) as round tiles, **Reimagine**, **Scan all** (one scan covering every saved area) and the last few scans under **Recent**. Without a cloud AI key, the box is replaced by **Set up your AI**, and three made-up **example ideas**, marked "Example", show what a scan gives (fixed text, never saved).
+- **Quick scan:** type an area and tap the magnifying glass (the cost is shown first; scanning the same area again today asks first). Step 1: one AI call writes 5 ideas: the problem, who it's for, key features, how it makes money, why it could work, size and the coding tool that suits it. They're saved at once, marked "Not checked yet". Step 2 (Claude only): a web search looks each idea up for the **closest app** (with its price if found) and **what people say**: real people's words from forums, Reddit and review sites, never an app maker's own text. A link is kept only if it's a page the search really returned. Nothing found is said plainly, and never removes an idea.
+- **Plan the build:** IdeaScout doesn't build the app; it plans it. A first prompt worded for the user's coding tool (Claude Code or Cursor for iPhone and iPad apps, Lovable or Replit for web apps), then a build loop: build one slice, try it, use the fix prompt if a check fails, move to the next slice. It's planned once by the AI (the starter kit, cost shown first) and worded on the phone for free.
+- **Pick features:** the idea's features, each switched on or off; a box to add your own; and optional AI suggestions to add or cut features, each accepted or skipped by the user. The picked features go into Plan the build.
+- **Fix weak spots** (quick ideas): a strict AI names the idea's three weakest points in plain words, each with a suggested rewrite of that part. The user uses or skips each, and Undo puts the idea back.
+- **Reimagine an app:** name an app or paste its link. Claude's web search explains it (what it does, plans, what people like and complain about, the alternatives), suggests up to 4 groups it serves badly, each backed by two different sources, then writes one idea for the group the user picks.
+- **Saved:** bookmarked ideas and starred projects.
+- **Settings:** About me, interest areas, what you'll build and your coding tool; under **Advanced**, the AI provider, model, key, costs and daily spending limit. The source and scan settings there belong to the older full scan (below).
 
-All output is in English. Non-English items are translated by Claude, or filtered out when Apple's on-device model is used.
+The **older full scan** (read public sources such as App Store and WordPress reviews and Hacker News, group them into complaints and trends, write ideas, have a devil's advocate score them on four tests, check competitor prices on the web, cap the price at 25% of the cheapest competitor) is still in the code. It runs only when a quick scan can't (see `DigestService.quickWriter`), and ideas it checked show a score instead of "Not checked yet".
 
-## Sources
+## AI providers
 
-| Source | What it gives |
-|---|---|
-| My pain points | Problems you type in Settings, one per line; treated as strong demand evidence |
-| App Store complaints | 1–2 star reviews (last 60 days) of 16 business, finance and productivity apps a day, ranked 26–100 in the AU and US top-grossing charts (below the giants, whose complaints are too general); apps whose name or genre mentions your interest area are read first |
-| Consumer app complaints | The same for 16 health and fitness, education, food and drink, and travel apps a day (on by default) |
-| WordPress plugin complaints | 1–2 star reviews (last 90 days) of 8 popular WordPress.org plugins a day in business tags (shops, bookings, invoices, memberships, CRM, courses, events, donations, inventory, forms), at most 4 per plugin and 30 in all; plugins that mention your interest area are read first. The interest area is matched on your device, not sent |
-| Hacker News on your area | Up to 40 recent stories and comments matching your **Interest area**, over the complaints window (on by default; skipped when the interest area is blank). The interest area is the only text of yours sent to a source. From every source, items that mention the interest area's words are read first. The App Store's own search isn't used: Apple's terms limit it to promoting the store |
-| AusTender | The 15 largest Australian government IT contracts in the window |
-| Atlassian Marketplace *(off by default for new installs)* | Trending and new Jira/Confluence add-ons |
-| Pain points | HN comments such as "I wish there was…", "too expensive", "alternative to", plus Ask HN (own window, default 14 days) |
-| App Store | Top paid iPhone apps |
-| GitHub | New repos with traction, searched by your topics |
-| Hacker News | Show HN posts |
-| Vibe-code showcases | AI-built apps shared on HN and GitHub |
-| AI research | Hugging Face daily papers |
-| Hugging Face *(off by default)* | Trending AI Spaces |
-| DEV *(off by default)* | #showdev posts |
-| Games *(off by default)* | itch.io, Steam, HN, GitHub and Hugging Face game projects |
-| Lobsters *(off by default)* | "Show" posts |
-
-Developer and game sources, GitHub, Show HN, AI research and AusTender start switched off: builder-side sources show what's already made rather than what buyers need, and government contracts are out of reach for a solo builder. Atlassian Marketplace starts off on new installs (it shows what enterprise teams buy, which is rarely a solo builder's market); if you'd already set the app up, your choice is kept. Turn any of them back on in Settings. Vibe-code showcases, the App Store and the complaint sources stay on, and the AI treats what other builders have made as competition, not inspiration.
-
-Sources are grouped as **demand** (complaints, your challenges, government spending), **supply** (things being built) and **timing** (new startups and research). Claude reads about 40% demand, 40% supply and 20% timing, with unused share going to demand first. Claude also groups demand items into **pain clusters** (one problem, one buyer) that the idea step must draw on, and flags noise so it's left out of "Other projects".
-
-## AI summarisers
-
-- **Cloud AI** (choose one in Settings → Advanced → AI & costs, each with its own API key in the Keychain and a recommended model preselected): Claude ("Mixed" default: Haiku 5.5 reads the day's items, Sonnet 5.5 writes ideas, Opus 5.5 is the devil's advocate; or one model for everything: Sonnet 5.5, Haiku 5.5, Opus 5.5, Fable 5.2), ChatGPT (GPT-6.1 Sol, GPT-6 Astra), Gemini (4 Argon, Gemma 4 31B), Grok 4.3, DeepSeek V4.1, Qwen 3.8 Max, GLM-5.3, Kimi K3, MiMo-V2.6-Pro, or any other model name with its own price. Claude talks to Anthropic's API; the others use one OpenAI-compatible client. Reads up to 300 projects per refresh (configurable: 100–500) and powers the killer ideas and the devil's advocate. A full refresh at 300 items costs about $0.20–0.25 with Claude Sonnet 5.5 (about $0.40–0.45 with Opus 5.5). Costs are tracked per model, and a daily limit (default $1.00; choose $1, $2, $3, $5, $10 or no limit) applies to every provider. If the chosen provider isn't set up, the app uses Apple's on-device AI, never another paid provider.
-- **Apple Intelligence**: on-device and free, but reads only about 20 projects and can't generate killer ideas.
-- **Keyword grouping**: the fallback when no AI is available.
+Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google), Grok (xAI), DeepSeek, Qwen (Alibaba), GLM (Z.ai), Kimi (Moonshot AI) and MiMo (Xiaomi), each with its own key in the Keychain and consent per provider; or any other model name with its own price. Claude uses Anthropic's API; the others share one OpenAI-compatible client. Models and prices are hand-maintained in `AI/AIProviders.swift`. Only Claude can search the web, so only Claude adds the closest app and what people say, and runs Reimagine. Apple's on-device AI is free but can't write ideas. The app never switches to a different paid provider. A daily spending limit applies to all of them.
 
 ## Free, tips and privacy
 
-- **Free**, with no trial, unlock or locked features (owner, 15 and 17 Nov 2026). An optional **"Shout me a coffee"** section at the bottom of Settings offers three consumable tips (StoreKit 2): small coffee, large coffee, coffee and cake. They unlock nothing, and the section hides itself when Apple can't supply the products. `IdeaScout/IdeaScout.storekit` lets the tips be tested from Xcode without real money.
-- A **welcome flow** on first launch (what the app does, your interest area and coding tool, and guided AI key setup with a Paste button and a plain warning if you finish without a key), and a **consent screen** before any data goes to a cloud AI (asked per provider, withdrawable in Settings).
-- **About & privacy** screen with data-source credits; `PrivacyInfo.xcprivacy` privacy manifest; export-compliance flag set.
+- **Free**, with no trial, unlock or locked features. An optional **"Shout me a coffee"** section at the bottom of Settings offers three consumable tips (StoreKit 2). They unlock nothing, and the section hides itself when Apple can't supply them. `IdeaScout/IdeaScout.storekit` lets them be tested from Xcode without real money.
+- A **welcome flow** on first launch and a **consent screen** before any data goes to a cloud AI (per provider, withdrawable in Settings).
+- **Works across your iPhone and iPad:** scans, ideas, saved items, the main settings and AI spending sync through the user's own iCloud account. API keys stay on each device.
 - The privacy policy is [`PRIVACY.md`](PRIVACY.md); App Store screenshots are in `store/screenshots/`.
 
 ## Reliability
 
-- Claude replies are streamed, and dropped connections, timeouts and busy-server errors are retried twice (3 s, then 15 s, or the server's retry-after) for every provider.
-- Other providers: if a model rejects a request with error 400, it's sent once more without the optional settings (reasoning effort, reply length), since some models refuse them. That second request may be billed.
-- Claude requests use Anthropic's server-side fallback: if the chosen Claude model declines a request, Anthropic may answer with another Claude model. It's the same company, key and consent, never a different provider.
-- The trends are saved as soon as they're ready, before the idea step, so a later failure can't lose them.
-- A good digest is never replaced by a weaker one (Claude > Apple > keywords) on the same day; the failure is noted on the kept digest instead.
-- Refreshes run only when you pull down on the Ideas tab and confirm the cost: never on opening the app or in the background.
-- **Works across your iPhone and iPad:** scans, ideas, starred projects, the main settings and AI spending sync through your own iCloud account. API keys stay on each device.
-- If the database can't save, the app shows a plain message instead of failing silently (the error is logged on the device, with details kept private).
+- Claude replies are streamed; dropped connections, timeouts and busy-server errors are retried twice for every provider.
+- Claude requests use Anthropic's server-side fallback: if the chosen Claude model declines, Anthropic may answer with another Claude model (same company, key and consent).
+- Scans run only when the user asks and confirms the cost: never on opening the app or in the background.
+- Quick ideas are saved before the web look-up, so a failed look-up keeps them, with a note.
+- If the database can't save, the app shows a plain message instead of failing silently.
 
 ## Secrets and configuration
 
 See [SECURITY.md](SECURITY.md) for what data the app holds, how it's protected and the remaining risks.
 
-
 API keys are **never** stored in source. Each AI provider's key is entered by the user in the app (Settings → Advanced → AI & costs, or the welcome screens) and saved in the device Keychain.
 
 **No configuration file is required to build.** The project has no `.xcconfig` keys today. If one is ever needed (for example a signing override), put it in an untracked `*.xcconfig` file: `.gitignore` already excludes `*.xcconfig` and `.env`. Never commit key values.
-
-Placeholders to fill in before an App Store release: `AppInfo.privacyPolicyURL` and `AppInfo.supportEmail` in `IdeaScout/Views/AboutView.swift` (the matching rows stay hidden while they're empty).
 
 ## Building
 
@@ -135,9 +89,9 @@ Set your own signing team in `project.yml` (`DEVELOPMENT_TEAM`) if you aren't th
 
 ## Tests
 
-Swift Testing tests in `IdeaScoutTests/` (shared stand-ins in `TestSupport.swift`; no network calls; samples of each source and AI reply format). They cover source parsing, theme building and ranking, the Claude and OpenAI-style request and reply handling, streaming and retries, the killer-idea rules and evidence caps, costs and the daily limit, digest replacement rules, the English filter, scan settings, business-focus rules, demand sources, signal-based selection, pain clusters, saving ideas, consent, Reimagine, the tips and the 25% price cap.
+Swift Testing tests in `IdeaScoutTests/` (shared stand-ins in `TestSupport.swift`; no network calls; recorded samples of each AI reply format). They cover the quick scan and its web look-up check, the example ideas, Plan the build, Pick features, Fix weak spots, Reimagine, the Claude and OpenAI-style clients with streaming and retries, the provider and model list, costs and the daily limit, interest areas, consent, iCloud housekeeping, the tips, and the older full scan's rules.
 
-**Screen (UI) tests** in `IdeaScoutUITests/` are kept to three, run before a release: first launch with consent; the main action (a refresh, the idea's principles and 25% price cap, and the "ask before a second refresh" rule); and "Delete all my data". Other screens are checked by hand from the release list. They run the app in a sealed test mode (`IdeaScout/Support/TestMode.swift`, active only in Debug builds) with an in-memory database, a separate settings store and Keychain area, fake sources and a scripted AI, so they never touch real data, the network or AI costs. Keep the device unlocked while they run.
+**Screen (UI) tests** in `IdeaScoutUITests/` are kept to three, run before a release: first launch with consent; the main action (a scan shows its ideas, and a second scan of the same area asks first); and "Delete all my data". `ScreenshotTests` takes the App Store screenshots and runs only when asked (`TEST_RUNNER_IDEASCOUT_SCREENSHOTS=1`). They run the app in a sealed test mode (`IdeaScout/Support/TestMode.swift`, Debug builds only) with an in-memory database, a separate settings store and Keychain area and a scripted AI, so they never touch real data, the network or AI costs. Keep the device unlocked while they run.
 
 Run them in Xcode with ⌘U, or on a connected iPhone or iPad:
 
@@ -152,42 +106,37 @@ xcodebuild -project IdeaScout.xcodeproj -scheme IdeaScout -destination 'id=<devi
 
 ```
 IdeaScout/
-  App/        IdeaScoutApp (entry point), DigestService (the refresh: fetch → select → AI → save) and
-              DigestService+Steps (its steps),
-              DigestService+Selection (which items reach the AI), DigestService+Ideas (merging ideas into
-              the leaderboard), DigestService+StarterKit (making a kit), DigestService+Housekeeping (delete all, starring and variant suggestions)
-  AI/         Summarizer (protocol), Prompts, ThemeBuilder (drafts → ranked themes), KeywordSummarizer (fallbacks),
-              LLMSummarizer (cloud AI), ClaudeClient, LLMRetry (retries, HTTP errors, stream decoder),
-              OpenAICompatibleClient (all other providers), AIProviders (provider and model catalogue),
-              AppleSummarizer (on-device), KillerEngine (ideas and devil's advocate), StarterKit and
-              StarterKitPrompts (the kit, its checks, and its wording for each coding tool)
-  Sources/    SourceSupport (shared helpers), CommunityFetchers, CodeAndAIFetchers, MarketFetchers,
-              GamesFetchers, DemandFetchers, MarketplaceFetchers (one file per source family)
-  Models/     Values (sources, signals, items, scores) and StoredModels (SwiftData: Digest, Theme, Item, Idea) and KillerIdea
-  Store/      TipStore (optional "Shout me a coffee" tips)
-  Support/    AppSettings (+Costs: cost estimates), Keychain, UsageTracker (costs), Persistence (saving with error reporting),
-              SecureClipboard (local-only, expiring copies), TestMode (sealed UI-test mode, active only
-              in Debug builds)
-  Views/      SwiftUI screens: tabs, Ideas, day view, Saved, Settings, welcome/consent, Support, About
+  App/        IdeaScoutApp (entry point), DigestService (runs a scan) and its extensions: +Quick (the quick scan),
+              +StarterKit, +Features, +WeakSpots, +Undercut (Reimagine), +Housekeeping (delete all, starring); the older
+              full scan's steps (+Steps, +Selection, +Ideas, +PriceCheck, +Targets); LiveRefresh (scan progress);
+              SyncHousekeeping (merging iCloud copies)
+  AI/         QuickIdeas (ideas and the web look-up's check), ClaudeClient, ClaudeWebSearch, OpenAICompatibleClient,
+              LLMRetry, AIProviders (providers, models, prices), StarterKit, StarterKitPrompts, BuildLoop, FeaturePicker,
+              WeakSpots, Reimagine, Undercut; the older full scan's engine (Prompts, LLMSummarizer, ThemeBuilder,
+              KillerEngine, FiveTests, PaybackSums, PriceCheck, TargetFinder, AppleSummarizer, KeywordSummarizer)
+  Sources/    Public source readers for the older full scan
+  Models/     SwiftData models (Digest, Theme, Item, Idea, KillerIdea) and value types
+  Store/      TipStore (optional tips)
+  Support/    AppSettings (+Costs), InterestAreas, ExampleIdeas, Keychain, UsageTracker, CloudSync, Persistence,
+              ReimagineStore, SecureClipboard, TestMode (Debug builds only)
+  Views/      SwiftUI screens
   PrivacyInfo.xcprivacy, IdeaScout.storekit (test only, not shipped)
 IdeaScoutTests/    Unit tests (Swift Testing)
-IdeaScoutUITests/  Screen tests (XCUITest)
-PRIVACY.md    The privacy policy
+IdeaScoutUITests/  Screen tests and the screenshot test (XCUITest)
+PRIVACY.md, ARCHITECTURE.md, SECURITY.md
 store/        App Store screenshots
 project.yml   XcodeGen project definition
-ARCHITECTURE.md  How the app fits together
-SECURITY.md   What data is held, how it's protected, remaining risks
 ```
 
 ## Status and open items
 
-Version 1.0 is feature-complete and free. All 226 unit tests and the 3 screen tests pass, with no compiler warnings.
+Version 1.0, build 8: all 273 unit tests and the screen tests pass, with no compiler warnings.
 
 Still to do:
-- **Before App Store release (owner):** create the three coffee tips in App Store Connect; archive, TestFlight and submit.
-- **Reddit** as a source, once Reddit approves API access.
-- **Model list upkeep:** a future admin routine to update providers, models and prices automatically (today they're hand-maintained in `AI/AIProviders.swift`).
-- **Code quality backlog:** split the files over 300 lines; typed JSON schemas for AI replies. The killer-idea leaderboard loads every saved idea to rank it, because its score is calculated rather than stored; that's fast at today's volumes (a few ideas a day), and storing the score would add a new database field.
+- **"More like this":** 5 more ideas in the same direction as one you like.
+- **Web look-up for ChatGPT**, so the closest app and what people say aren't Claude-only.
+- **Check this idea:** an optional, labelled check of one quick idea.
+- **Model list upkeep:** models and prices are hand-maintained in `AI/AIProviders.swift`.
 
 ## Licence
 

@@ -92,6 +92,5 @@ struct PaybackSumsTests {
         idea.salesPlan = plan(.oneOff); idea.appTypeRaw = BuilderTool.AppType.onDevice.rawValue
         #expect(idea.principles.last?.reason.hasPrefix("Costs \(FiveTests.money(20))") == true, "no Apple fee")
         #expect(idea.priceText == FiveTests.money(24) + " once")
-        #expect(IdeaVersion(idea).offer?.salesPlan == idea.salesPlan, "kept through Improve this idea")
     }
 }

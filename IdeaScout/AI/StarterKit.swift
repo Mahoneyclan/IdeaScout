@@ -43,7 +43,7 @@ struct StarterKit: Codable, Equatable, Sendable {
     var doneWhen: [String]
     /// Rules for the AI coding tool to follow throughout the build.
     var projectRules: [String]
-    /// The slices to build after the first, in order, one sentence each ("Start building", 29 Nov 2026). Optional:
+    /// The slices to build after the first, in order, one sentence each ("Plan the build", 29 Nov 2026). Optional:
     /// kits saved before it have none.
     var nextSlices: [String]?
 

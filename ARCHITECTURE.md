@@ -3,89 +3,90 @@
 A plain-language map of how the app fits together. File names are in `IdeaScout/`.
 
 ## What the app does
-When the user pulls down on the Ideas tab and confirms the cost, IdeaScout:
-1. reads public sources: complaints, startups, launches, government spending;
-2. asks the user's chosen AI to group them into **pain clusters** (problems one type of buyer has) and **trends** (things being built);
-3. asks the AI for **money-making ideas** (for businesses or consumers), then asks it again, as a devil's advocate, to try to kill them;
-4. saves what survives and shows it.
+The user types an area (or taps a saved one) on the Ideas tab and confirms the cost. A **quick scan** then:
+1. asks the user's chosen AI for **5 ideas** for that area in one call, and saves them at once, marked "Not checked yet";
+2. with Claude only, runs a **web look-up**: a web search for each idea's closest app and what real people say about
+   the problem, then a cheap call that formats the findings. A link is kept only if it's a page the search returned.
 
-There is **no server**. Everything runs on the iPhone or iPad; AI calls go directly from the device to the provider the user chose, with the user's own API key.
+From an idea, the user can **Pick features** (keep, cut, add their own, or take AI suggestions), **Fix weak spots**
+(an AI names three weak points with rewrites the user uses or skips) and **Plan the build** (a plan, a first prompt
+and a build loop to paste into their coding tool; the app doesn't build anything itself). Reimagine an app
+starts from an existing app instead of an area.
+
+There is **no server**. Everything runs on the iPhone or iPad; AI calls go directly from the device to the provider the
+user chose, with the user's own API key.
+
+The **older full scan** (read public sources, group them into complaints and trends, write ideas, a devil's advocate,
+a web price check and a 25% price cap) is still in the code and its tests. It runs only when a quick scan can't
+(`DigestService.quickWriter` returns `nil`), and its ideas are "checked" and show a score.
 
 ## Screens
 | Tab / screen | File | What it shows |
 |---|---|---|
-| **Ideas** (first tab) | `Views/KillerViews.swift` (`LeaderboardView`) | Today's status and progress and the bottom refresh button (`RefreshViews.swift`), killer ideas then near-misses |
-| Idea detail | `Views/KillerIdeaDetailView.swift` | Who pays, price, what it replaces, where to find buyers, why now, one-week test, devil's advocate, scores, evidence, save; pinned **Starter kit** |
-| Starter kit | `Views/StarterKitView.swift` | Make the kit (cost first; repeat asks first), the kit itself, the coding-tool picker (`FlowLayout`, `ChoiceChip`) and **Share build prompt** for that tool |
-| **History** | `Views/RootView.swift` (`HistoryView`) | One row per day with its best idea and pain clusters |
-| Day view | `Views/DayView.swift` (`DigestContentView`) | That day's ideas, pain clusters, ranked trends with projects, notes |
-| **Saved** | `Views/IdeasView.swift` | Bookmarked ideas, then starred projects (notes, AI variants, prompt) |
-| **Settings** | `Views/SettingsView.swift`, `AdvancedSettingsViews.swift`, `SettingsControls.swift` | About me, interest area, what you'll build (`builder.appType`: iPhone & iPad app or web app) and the coding tool (`starterKit.tool`, limited to tools that can build that type), My pain points (`fieldNotes`), digest time; Advanced: sources, scan and ranking, AI and costs |
-| Welcome / consent | `Views/WelcomeView.swift` | First launch: intro, interest area and coding tool, guided AI key setup; consent before data goes to a cloud AI |
-| Support / About | `Views/StoreViews.swift`, `Views/AboutView.swift` | "Support IdeaScout" tips at the bottom of Settings (hidden when Apple supplies none); version, privacy, source credits |
+| **Ideas** (first tab) | `Views/IdeasHomeView.swift` | The search box (or **Set up your AI** and the example ideas, `ExampleIdeaViews.swift`), area tiles, Reimagine, Scan all, Recent |
+| Scan results | `Views/ScanResultViews.swift`, `RefreshViews.swift`, `LiveRefreshView.swift` | The scan's progress, its ideas as result cards (`QuickIdeaViews.swift` for the look-up's labels), "How it went" |
+| Idea | `Views/KillerIdeaDetailView.swift` | A quick idea's details and what the web look-up found, or a checked idea's tests and evidence; Pick features, Fix weak spots, Plan the build, Dismiss |
+| Plan the build | `Views/StarterKitView.swift` | The first prompt, the build loop (`AI/BuildLoop.swift`), the next slices' prompts |
+| Pick features / Fix weak spots | `Views/PickFeaturesView.swift`, `FixWeakSpotsView.swift` | Switches, your own features and AI suggestions; weak points with Use, Skip and Undo |
+| Reimagine an app | `Views/UndercutView.swift`, `ReimagineSteps.swift` | The three steps, each shown when ready |
+| All scans / a scan's day | `Views/RootView.swift`, `DayView.swift` | Earlier scans; a scan's ideas, complaints and trends |
+| **Saved** | `Views/IdeasView.swift` | Bookmarked ideas, then starred projects |
+| **Settings** | `Views/SettingsView.swift`, `InterestAreaViews.swift`, `AdvancedSettingsViews.swift`, `SettingsControls.swift` | About me, interest areas, what you'll build and the coding tool; Advanced: AI and costs, and the older scan's sources and ranking |
+| Welcome / consent | `Views/WelcomeView.swift` | First launch, guided AI key setup, consent per cloud provider |
+| Support / About | `Views/StoreViews.swift`, `Views/AboutView.swift` | Optional tips; version, privacy, Delete all my data |
 
 **iPhone and iPad:** one universal app with the same screens. iPhone is portrait-only; iPad supports every
-orientation, Split View, Slide Over and Stage Manager. `Views/ReadableWidth.swift` keeps wide windows readable:
-lists and forms get extra side space beyond a 700-point column (`readableList()`), bottom-bar buttons are capped
-at 480 points, and the welcome pages scroll when a window is short (`FillingScrollView`). On iPad the
-tabs can also show as a sidebar.
+orientation, Split View, Slide Over and Stage Manager. `Views/ReadableWidth.swift` keeps wide windows readable
+(`readableList()` caps content at a 700-point column; bottom buttons at 480 points). On iPad the tabs can show as a
+sidebar.
 
 ## Data model (`Models/StoredModels.swift` and `Models/KillerIdea.swift`, SwiftData; value types in `Models/Values.swift`)
 ```
 Digest (one per day) ──owns──▶ Theme (trend, pain cluster or "Other projects") ──owns──▶ Item (post, review, contract…)
 Idea        – a starred Item, copied so it outlives the digest (Saved projects)
-KillerIdea  – an AI business idea that survived the devil's advocate; updated when it comes back on later days
+KillerIdea  – an idea: a quick idea (checked = false, its details in quickJSON) or one the older scan checked
 ```
+- A quick idea stores a `QuickIdeas.Idea` as JSON in `quickJSON` (its property names are stored too), with `checked` false, its `area` and the scan it came from. The example ideas (`Support/ExampleIdeas.swift`) are fixed text and never stored. Picked features are saved in `shapeJSON` (`FeaturePicker.Picks`) and the last weak-spot check in `improvementJSON` (`WeakSpots.Run`, with the idea before the first fix, for Undo); both fields held the older Shape and Improve runs, which no longer read.
 - Deleting or replacing a Digest deletes its Themes and their Items (cascade). Idea and KillerIdea are independent and survive.
 - A KillerIdea can hold one starter kit: `starterKitJSON` (a `StarterKit` as JSON, whose property names are stored too), `starterKitMadeAt` and `starterKitModel`. The chosen coding tool is the setting `starterKit.tool`.
-- The principles (owner, 11 Nov 2026; four since 16 Nov, when the half-price test was replaced by a 25% price cap) are worked out in code by `AI/FiveTests.swift` from the devil's advocate's scores and the idea's prices. `FiveTests.capped` lowers a price above 25% of the cheapest paid competitor's plan; `KillerEngine.Result.price` applies it after the web price check, and `IdeaImprover` applies it to rewrites; `KillerEngine.swift` holds the types and rules, `KillerEngine+Prompts.swift` the instructions, schemas and parsers. A KillerIdea judged on them has `engineVersion` 1 and stores `oneJob`, `keepFeatures`, `leaveOutFeatures`, `monthlyPrice`, `fillsGap`, `competitorsJSON` (`Competitor` as JSON), `buildDays`, `likelyCustomers`, `builderToolRaw`, `followRisk`, `copyRisk` and `keepPaying` (all stored names are permanent). Older ideas have `engineVersion` 0 and keep the older weighted score. The principles are shown by `Views/PrinciplesViews.swift`. The payback test runs a first year of sales in `AI/PaybackSums.swift` from the idea's `salesPlanJSON` (a `SalesPlan`: one-off or subscription, the reason, running cost per customer, other yearly costs, monthly churn; stored names are permanent) and `appTypeRaw`; ideas without a plan keep the older build-cost-only payback until a scan proposes them again. The devil's advocate's prompt and parser are in `KillerEngine+Critique.swift`; `IdeaVersion` is in its own file.
-- "Improve this idea" (`IdeaImprover` for the rules and prompts, `DigestService+Improve` for the paid calls) saves its last run on the idea as `improvementJSON` (an `IdeaImprover.Run` of `IdeaVersion`s, whose property names are stored too). Keeping a version copies it onto the idea and saves the earlier text in `originalVersionJSON` for undo, with `improvedAt`; a refresh that proposes the idea again clears both.
+- The principles (owner, 11 Nov 2026; four since 16 Nov, when the half-price test was replaced by a 25% price cap) are worked out in code by `AI/FiveTests.swift` from the devil's advocate's scores and the idea's prices. `FiveTests.capped` lowers a price above 25% of the cheapest paid competitor's plan; `KillerEngine.Result.price` applies it after the web price check; `KillerEngine.swift` holds the types and rules, `KillerEngine+Prompts.swift` the instructions, schemas and parsers. A KillerIdea judged on them has `engineVersion` 1 and stores `oneJob`, `keepFeatures`, `leaveOutFeatures`, `monthlyPrice`, `fillsGap`, `competitorsJSON` (`Competitor` as JSON), `buildDays`, `likelyCustomers`, `builderToolRaw`, `followRisk`, `copyRisk` and `keepPaying` (all stored names are permanent). Older ideas have `engineVersion` 0 and keep the older weighted score. The principles are shown by `Views/PrinciplesViews.swift`. The payback test runs a first year of sales in `AI/PaybackSums.swift` from the idea's `salesPlanJSON` (a `SalesPlan`: one-off or subscription, the reason, running cost per customer, other yearly costs, monthly churn; stored names are permanent) and `appTypeRaw`; ideas without a plan keep the older build-cost-only payback until a scan proposes them again. The devil's advocate's prompt and parser are in `KillerEngine+Critique.swift`.
 - A KillerIdea records every day it was proposed (`daysSeen`), so History can show each day's ideas. Dismissing hides it (it returns only with new evidence, flagged `backWithNewEvidence`); saving bookmarks it. Ranking uses the killer score alone, with no bonus for returning.
 - Settings live in UserDefaults (`Support/AppSettings.swift`); API keys live in the Keychain (`Support/Keychain.swift`); the cost ledger is JSON in UserDefaults (`Support/UsageTracker.swift`).
 
 ## Services
 | Service | File | Role |
 |---|---|---|
-| `DigestService` | `App/DigestService.swift` | Runs a refresh end to end, saves results |
-| Fetchers | `Sources/` (one file per source family; shared helpers in `SourceSupport.swift`) | One per source; keyless public APIs; return `FetchedItem`s |
-| `Summarizer` implementations | `AI/LLMSummarizer.swift`, `AI/AppleSummarizer.swift`, `AI/KeywordSummarizer.swift` | Cloud AI, Apple on-device, keyword fallback |
+| `DigestService` | `App/DigestService.swift` and its extensions | Runs scans and the paid actions on an idea, saves results |
+| Quick scan | `App/DigestService+Quick.swift`, `AI/QuickIdeas.swift` | The 5 ideas, the web look-up and its one check (`QuickIdeas.linkKey`) |
+| Web search | `AI/ClaudeWebSearch.swift` | Claude's server-side web search tool; returns the text and the pages it really visited |
 | AI clients | `AI/ClaudeClient.swift`, `AI/OpenAICompatibleClient.swift`, `AI/LLMRetry.swift` | Claude (streamed) and every other provider; shared retries |
-| Model per scan step | `AI/ScanStep.swift`, `AppSettings.stepClient` | Claude's "Mixed": Haiku reads, Sonnet writes, Opus judges |
+| Model per step | `AI/ScanStep.swift`, `AppSettings.stepClient` | Claude's "Mixed": Haiku reads and searches, Sonnet writes, Opus judges |
 | Provider catalogue | `AI/AIProviders.swift` | Providers, models, prices, countries, API details |
-| `KillerEngine` | `AI/KillerEngine.swift` | Idea generation, devil's advocate, evidence caps |
-| `TipStore` | `Store/TipStore.swift` | Optional consumable tips (StoreKit 2, behind `TipShop`); the app is free |
+| Plan the build, Pick features, Fix weak spots | `AI/StarterKit.swift`, `BuildLoop.swift`, `FeaturePicker.swift`, `WeakSpots.swift` | The rules, prompts and parsers; the paid calls are in the matching `DigestService+` files |
+| `TipStore` | `Store/TipStore.swift` | Optional consumable tips (StoreKit 2); the app is free |
 | `UsageTracker` | `Support/UsageTracker.swift` | Cost per call, daily limit |
 
-## How data flows in one refresh
+## How data flows in one quick scan
 ```
-Trigger: the user pulls down and confirms (there is no automatic or background refresh)
+Trigger: the user scans an area and confirms the cost (never automatic or in the background)
    │
    ▼
-Fetch all enabled sources in parallel ──▶ remove duplicates and non-products
+Daily spending limit checked ─▶ one call on the writing model: 5 ideas (QuickIdeas.parse: at most 5, no repeats or
+ideas already shown, unknown sizes and tools dropped, links stripped)
    │
    ▼
-selectBySignal: up to N items (default 300) — 40% demand, 40% supply, 20% timing; within each source, items mentioning the interest area first (AreaFocus)
+Save the ideas and the scan at once (today's earlier scan of the same area is replaced)
    │
    ▼
-AppSettings.makeSummarizer: chosen cloud AI (if key + consent, under the daily limit)
-                            else Apple on-device, else keyword grouping
-   │
+Claude only: web search (up to QuickIdeas.lookUpSearches searches) ─▶ a cheap format call ─▶ QuickIdeas.addLookUp keeps a
+closest app or a voice only if its link is a page the search returned; every idea is marked as looked up
+   │   other providers: skipped ("only Claude can search the web"); failure: ideas kept, with a note
    ▼
-Trend step (1 AI call): trends + pain clusters + translations + noise
-   │   on failure: keyword grouping; a weaker digest never replaces a better one from earlier today
-   ▼
-Save the Digest immediately
-   │
-   ▼
-Idea step (cloud AI only, 2 calls): 5 ideas ─▶ devil's advocate ─▶ evidence caps ─▶ up to 3 survivors
-   │
-   ▼
-Web price check (Claude only; Haiku 5.5, 2 calls per idea: web search, then format) ─▶ confirmed competitor
-prices where the link is a returned page (PriceCheck, DigestService+PriceCheck); failure ─▶ unconfirmed + warning
-   │
-   ▼
-Merge into KillerIdeas (new, or update returning ones) ─▶ screens update automatically (SwiftData @Query)
+Screens update automatically (SwiftData @Query)
 ```
+
+The older full scan's flow (sources ─▶ trends and complaints ─▶ ideas ─▶ devil's advocate ─▶ web price check ─▶ 25% cap)
+is in `DigestService+Steps.swift` and `KillerEngine.swift`.
 
 **Reimagine an app** (on demand, Claude only; rebuilt in steps 16 Nov 2026; first built as "Undercut an app", so the code keeps
 `Undercut`, `DigestService+Undercut`, `UndercutView` and the stored `KillerIdea.undercutApp`): the app's name (and, for an App Store
@@ -100,13 +101,12 @@ of demand evidence ─▶ **step 3** `reimagineBuild`: a 3-search web check of t
 `ReimagineSteps`.
 
 ## Key rules and why
-- **Signal shares (40/40/20):** stop developer-heavy sources crowding out evidence of demand.
-- **Evidence caps:** pain and willingness to pay can't score above 3 without matching evidence (models score generously).
-- **Built for a solo vibe coder:** ideas must be buildable by one person with AI coding tools and name a sales channel. The critic scores buildability and channel; any score below 2 drops the idea. Why now counts half in the killer score (`KillerIdea.killerScore`, the only place the weighting lives), because "AI makes it cheap" applies to almost everything. Ideas saved before these scores existed keep their original five-score average.
-- **Never a paid fallback:** if the chosen provider isn't usable, the app uses Apple's free AI, never another paid provider. (Claude requests do allow Anthropic's own server-side fallback to another Claude model; see SECURITY.md.)
+- **Inspiration first:** a scan gives ideas in seconds; checking is light and never hides an idea. Nothing found is said plainly.
+- **Only real links:** the web look-up's one check is that a link is a page the search returned. "What people say" must be real people's words, not an app maker's or store's text.
+- **Never a paid fallback:** if the chosen provider isn't usable, the app doesn't switch to another paid provider. (Claude requests allow Anthropic's own server-side fallback to another Claude model; see SECURITY.md.)
 - **Consent first:** no personal data goes to a cloud provider until the user agrees for that provider.
-- **Save early:** trends are saved before the idea step, so a failure or iOS ending the app can't lose them.
-- **Daily spending limit:** checked before the trend and idea steps (default $1.00).
+- **Save early:** ideas are saved before the look-up, so a failure or iOS ending the app can't lose them.
+- **Daily spending limit:** checked before every paid call; every scan shows its cost first.
 
 ## Testing seams
 - `DigestService.Dependencies` holds everything a refresh needs from outside (sources, AI, spending limit, consent, topics). The app uses `.live`; unit tests pass stand-ins, so the whole refresh runs offline in `RefreshRoutineTests`.

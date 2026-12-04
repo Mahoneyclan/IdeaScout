@@ -1,5 +1,5 @@
 // BuildLoop.swift
-// "Start building" (owner, 29 Nov 2026: "shape the initial prompt/loop"): the loop a builder follows after pasting the
+// "Plan the build" (owner, 29 Nov 2026: "shape the initial prompt/loop"): the loop a builder follows after pasting the
 // first prompt (build one slice, try it, fix it, move to the next slice) and the short follow-up prompts for each
 // step, worded for the coding tool. Made here on the phone, so it costs nothing; the slices come from the starter kit.
 

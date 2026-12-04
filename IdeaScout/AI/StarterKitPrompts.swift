@@ -121,7 +121,8 @@ enum StarterKitPrompts {
     and passwords out of the code, check all input, test the payment and permission logic, keep files small). If \
     the request names an app the idea was found beside, one rule must be: design your own name, screens, icon, \
     text and code, never copy that app's, and check the licence before reusing anything from an open-source project.
-    - next_slices: 3 to 5 slices to build after the first, in order, each one sentence: a thin piece that works end     to end and can be tried on its own. Keep to the first version; nothing from leave_out.
+    - next_slices: 3 to 5 slices to build after the first, in order, each one sentence: a thin piece that works end \
+    to end and can be tried on its own. Keep to the first version; nothing from leave_out.
 
     No links and no code.
     """ + Prompts.untrustedData
@@ -139,8 +140,11 @@ enum StarterKitPrompts {
         var offer = ""
         /// "Reimagine an app": the app the idea was found beside, so the kit says not to copy it; empty otherwise.
         var reimaginedApp = ""
-        /// The spec after "Shape this idea", when the builder shaped it; the plan then follows it.
-        var shaped: IdeaShaper.Spec?
+        /// A quick idea's problem, how it makes money and why it could work, as prompt lines; empty for older ideas.
+        var quickDetails: [String] = []
+        /// The features to plan: the user's picks ("Pick features"), else a quick idea's own; `nil` for an older
+        /// idea nobody picked for (its features are in `offer`).
+        var picked: FeaturePicker.Picks?
 
         /// Copies the fields the kit needs from a saved idea.
         /// - Parameters:
@@ -153,7 +157,11 @@ enum StarterKitPrompts {
             channel = idea.channel; whyNow = idea.whyNow; oneWeekTest = idea.oneWeekTest; objection = idea.objection
             competitors = idea.competitors
             reimaginedApp = idea.undercutApp
-            if let run = idea.shapeRun, !run.rounds.isEmpty { shaped = run.spec }
+            if let quick = idea.quick {
+                quickDetails = ["Problem it solves: \(quick.problem)", "How it makes money: \(quick.money)",
+                                "Why it could work: \(quick.why)"]
+            }
+            picked = idea.picks ?? (idea.quick == nil ? nil : FeaturePicker.start(idea))
             self.aboutMe = aboutMe
             self.tool = tool
             self.appType = appType
@@ -175,11 +183,11 @@ enum StarterKitPrompts {
         if !request.channel.isEmpty { lines.append("Where customers are found: \(request.channel)") }
         if !request.offer.isEmpty { lines += request.offer.split(separator: "\n").map(String.init) }
         if !request.reimaginedApp.isEmpty { lines.append("Found beside this app (don't copy it): \(request.reimaginedApp)") }
-        if let shaped = request.shaped {
-            lines.append("Shaped by the builder (follow this: plan exactly these features, handle these edge cases, leave these out):")
-            lines += ["One job: \(shaped.oneJob)", "Features:"] + shaped.features.map { "- \($0)" }
-            if !shaped.edgeCases.isEmpty { lines += ["Edge cases:"] + shaped.edgeCases.map { "- \($0)" } }
-            if !shaped.leftOut.isEmpty { lines += ["Leave out:"] + shaped.leftOut.map { "- \($0)" } }
+        lines += request.quickDetails
+        if let picked = request.picked {
+            lines.append("Features the builder picked (plan exactly these, and leave out the rest):")
+            lines += picked.features.map { "- \($0)" }
+            if !picked.leftOut.isEmpty { lines += ["Leave out:"] + picked.leftOut.map { "- \($0)" } }
         }
         lines += ["Why now: \(request.whyNow)", "One-week demand test: \(request.oneWeekTest)",
                   "Strongest objection: \(request.objection)", "Known competitors: \(request.competitors)",

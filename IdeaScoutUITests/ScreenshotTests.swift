@@ -1,6 +1,6 @@
 // ScreenshotTests.swift
 // Takes the App Store screenshots (owner, 17 Nov 2026; quick ideas for build 8, 3 Dec 2026) in sealed test mode with
-// made-up sample data: a scan's quick ideas, an idea, what the web look-up found, Start building, Reimagine an app, and
+// made-up sample data: a scan's quick ideas, an idea, what the web look-up found, Plan the build, Reimagine an app, and
 // Support. It runs
 // only when asked (environment IDEASCOUT_SCREENSHOTS=1, passed as TEST_RUNNER_IDEASCOUT_SCREENSHOTS=1 to xcodebuild),
 // so normal test runs skip it. Each screenshot is attached to the test result, named for its order.
@@ -75,14 +75,14 @@ final class ScreenshotTests: XCTestCase {
         sleep(1)
         shot(app, "3-on-the-web")
 
-        // 4. Start building: the first prompt, made by the scripted AI.
-        button(app, startingWith: "Start building").tap()
+        // 4. Plan the build: the first prompt, made by the scripted AI.
+        button(app, startingWith: "Plan the build").tap()
         let make = button(app, startingWith: "Make build plan")
         XCTAssertTrue(make.waitForExistence(timeout: 10))
         make.tap()
         XCTAssertTrue(button(app, startingWith: "Share first prompt").waitForExistence(timeout: 20))
         sleep(1)
-        shot(app, "4-start-building")
+        shot(app, "4-plan-the-build")
         // Back to the home page by restarting (the back button differs between iPhone and iPad layouts).
         app.terminate()
         app.launch()

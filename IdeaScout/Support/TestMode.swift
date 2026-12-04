@@ -127,8 +127,7 @@ enum TestMode {
         ///   - prompt: Ignored.
         ///   - schema: Ignored.
         ///   - effort: Ignored.
-        ///   - feature: Picks the reply from `TestModeScripts` (the improved idea's review scores the same, so an
-        ///     improvement run stops after one round).
+        ///   - feature: Picks the reply from `TestModeScripts`.
         /// - Returns: The reply in Claude's message format.
         /// - Throws: Only if the fixed reply can't be serialised, which doesn't happen.
         func complete(system: String, prompt: String, schema: [String: Any], effort: String, feature: String) async throws -> Data {

@@ -1,5 +1,5 @@
 // AppSettings+Costs.swift
-// Cost estimates shown before paid AI actions (a refresh, "Suggest variants", a starter kit, "Improve this idea",
+// Cost estimates shown before paid AI actions (a refresh, "Suggest variants", a starter kit, "Pick features", "Fix weak spots",
 // "Reimagine an app"), and the cost text on buttons and confirmations.
 
 import Foundation
@@ -100,26 +100,6 @@ extension AppSettings {
         return estimatedStarterKitCost(price: price)
     }
 
-    /// Rough cost of a full "Improve this idea" run (every round), in US dollars. Each round assumes 3,000 input
-    /// tokens (instructions and the idea, sent twice) and 5,000 output tokens (the rewrite and the review, plus the
-    /// model's thinking, billed as output). Most runs stop early, so treat it as an upper guide.
-    /// - Parameter price: The chosen model's price.
-    /// - Returns: The estimated cost.
-    static func estimatedImproveCost(price: ModelPrice) -> Double {
-        // Each round is a rewrite and a review; the original's re-score is one more review (about half a round).
-        price.cost(input: 3_000, output: 5_000) * (Double(IdeaImprover.maxRounds) + 0.5)
-    }
-
-    /// The estimated cost of improving an idea with the current settings.
-    /// - Returns: The cost when a paid cloud AI is chosen, agreed to and has a key; `nil` when it can't run.
-    /// - Note: Reads the Keychain, so call it on demand rather than in every view update.
-    static func improveCost() -> Double? {
-        guard hasConsent(provider), let price = chosenModelPrice() else { return nil }
-        // With "Mixed", Sonnet rewrites and Opus judges: about half the run at each price.
-        guard usesMixedModels else { return estimatedImproveCost(price: price) }
-        return (estimatedImproveCost(price: stepPrice(.writing)) + estimatedImproveCost(price: stepPrice(.judging))) / 2
-    }
-
     /// Rough cost of one two-layer scan for one area: layer 1's searches, five targets' research searches, about
     /// seven Haiku 5.5 calls (~$0.002 each at $0.10/$0.50 per million tokens), then the idea and devil's advocate
     /// steps (the same part of `estimatedRefreshCost`, without the reading step) and the price check. An upper guide;
@@ -141,20 +121,28 @@ extension AppSettings {
             + (lookUp ? Double(QuickIdeas.lookUpSearches) * PriceCheck.pricePerSearch + 0.01 : 0)
     }
 
-    /// Rough cost of one "Shape this idea" round: the expander and the critic, each about 1,500 input tokens and
-    /// 2,000 output tokens (including thinking). An upper guide.
-    static func estimatedShapeRoundCost(price: ModelPrice) -> Double {
-        price.cost(input: 1_500, output: 2_000) * 2
-    }
+    /// Rough cost of one "Pick features" suggestion request on the writing model: about 1,000 input tokens and
+    /// 1,500 output tokens (including thinking). An upper guide.
+    static func estimatedSuggestFeaturesCost(price: ModelPrice) -> Double { price.cost(input: 1_000, output: 1_500) }
 
-    /// The estimated cost of one shaping round with the current settings.
+    /// Rough cost of one "Fix weak spots" check on the judging model: about 1,200 input tokens and 3,000 output
+    /// tokens (including thinking). An upper guide.
+    static func estimatedWeakSpotsCost(price: ModelPrice) -> Double { price.cost(input: 1_200, output: 3_000) }
+
+    /// The estimated cost of feature suggestions with the current settings.
     /// - Returns: The cost when a paid cloud AI is chosen, agreed to and has a key; `nil` when it can't run.
     /// - Note: Reads the Keychain, so call it on demand rather than in every view update.
-    static func shapeRoundCost() -> Double? {
+    static func suggestFeaturesCost() -> Double? {
         guard hasConsent(provider), let price = chosenModelPrice() else { return nil }
-        // With "Mixed", the expander writes on the writing model and the critic judges on the judging model.
-        guard usesMixedModels else { return estimatedShapeRoundCost(price: price) }
-        return (estimatedShapeRoundCost(price: stepPrice(.writing)) + estimatedShapeRoundCost(price: stepPrice(.judging))) / 2
+        return estimatedSuggestFeaturesCost(price: usesMixedModels ? stepPrice(.writing) : price)
+    }
+
+    /// The estimated cost of a weak-spot check with the current settings.
+    /// - Returns: The cost when a paid cloud AI is chosen, agreed to and has a key; `nil` when it can't run.
+    /// - Note: Reads the Keychain, so call it on demand rather than in every view update.
+    static func weakSpotsCost() -> Double? {
+        guard hasConsent(provider), let price = chosenModelPrice() else { return nil }
+        return estimatedWeakSpotsCost(price: usesMixedModels ? stepPrice(.judging) : price)
     }
 
     /// Upper cost guides for "Reimagine an app", step by step: `research` is steps 1 and 2 (the web research and

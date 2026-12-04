@@ -132,7 +132,7 @@ struct ScanningLine: View {
 }
 
 /// An idea as a search result: its name, a short pitch, then a green line with the score, price and the competitor
-/// it undercuts. Tapping opens the idea, where Start building and Shape it are.
+/// it undercuts. Tapping opens the idea, where Pick features, Fix weak spots and Plan the build are.
 struct ScanResultCard: View {
     let idea: KillerIdea
     /// Marks it NEW (first found in this scan).

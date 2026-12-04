@@ -97,7 +97,6 @@ struct FiveTestsTests {
             #expect(reviewFields.contains(field) && KillerEngine.critiqueInstructions.contains(field))
         }
         #expect(KillerEngine.competitorSchema["required"] as? [String] == ["name", "cheapest_plan", "price_per_month_usd", "is_free"])
-        for field in IdeaImprover.rewriteFields { #expect(IdeaImprover.rewriteInstructions.contains(field)) }
     }
 
     @Test func reviewEstimatesAreClamped() throws {
@@ -139,23 +138,6 @@ struct FiveTestsTests {
         #expect(KillerIdea.ranksAbove(better, older), "but still above older ideas")
     }
 
-    /// Only "not vibe-codable" stops a version being kept; the devil's advocate's rejection carries over to the idea.
-    @Test func rejectedVersionCanBeKeptAndStaysMarked() {
-        let idea = KillerIdea(key: "a", title: "A")
-        idea.engineVersion = 1; idea.buildability = 4; idea.criticRejected = true
-        var version = IdeaVersion(idea)
-        #expect(!version.survives && version.passes)
-        version.buildability = 2
-        #expect(!version.passes, "not vibe-codable can't be kept")
-        version.buildability = 4; version.survives = true
-        version.apply(to: idea)
-        #expect(!idea.criticRejected)
-        let rejected = version.reviewed(by: KillerEngine.Review(title: "A", survives: false, objection: "o", competitors: "c",
-            verdict: "v", pain: 3, willingToPay: 3, timing: 3, gap: 3, fit: 3, buildability: 4, channelScore: 3))
-        #expect(IdeaImprover.stop(after: rejected, best: 0, original: 0, round: 1, bar: 5) == .rejected,
-                "a run still stops when the devil's advocate rejects a rewrite")
-    }
-
     /// "People will pay" needs proof (owner, 12 Nov 2026): a paid competitor or posts about paying; otherwise unproven.
     @Test(arguments: [([paidApp(40)], 0, 2, 3, true, "People already pay Incumbent "),
                       ([paidApp(40), paidApp(25)], 0, 5, 5, true, " a month, and 1 other app charge too."),
@@ -186,23 +168,6 @@ struct FiveTestsTests {
         #expect(KillerEngine.payEvidenceCount([review, review, other]) == 1, "the same item once; a non-paying source not at all")
     }
 
-    /// Stored data is permanent: an improvement run saved before the principles still reads, as an older version.
-    @Test func improvementSavedBeforeThePrinciplesStillReads() throws {
-        let json = #"{"versions":[{"pitch":"p","buyer":"b","pricing":"$1","whyNow":"w","oneWeekTest":"t","replaces":"","channel":"","changes":"","survives":true,"objection":"o","competitors":"c","verdict":"v","evidenceNeeded":"","pain":3,"willingToPay":3,"timing":3,"gap":3,"fit":3,"buildability":3,"channelScore":3}],"madeAt":0,"model":""}"#
-        let run = try JSONDecoder().decode(IdeaImprover.Run.self, from: Data(json.utf8))
-        #expect(run.versions.first?.offer == nil && run.versions.first?.principles.isEmpty == true)
-    }
-
-    @Test func improvementKeepsThePrinciplesFields() {
-        let idea = KillerIdea(key: "a", title: "A")
-        idea.engineVersion = 1; idea.monthlyPrice = 9; idea.competitorList = [competitor(40)]; idea.buildability = 4
-        let version = IdeaVersion(idea)
-        #expect(version.offer?.monthlyPrice == 9 && version.principles.count == 4)
-        let copy = KillerIdea(key: "b", title: "B")
-        copy.engineVersion = 1
-        version.apply(to: copy)
-        #expect(copy.competitorList == idea.competitorList && copy.monthlyPrice == 9)
-    }
 }
 
 /// A returning idea is rewritten by the scan onto the five principles, and loses anything scored on the old text.

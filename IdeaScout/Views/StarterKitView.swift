@@ -1,5 +1,6 @@
 // StarterKitView.swift
-// "Start building" for one idea (owner, 29 Nov 2026: "shape the initial prompt/loop"): make the build plan (the
+// "Plan the build" for one idea (owner, 29 Nov 2026: "shape the initial prompt/loop"; renamed from "Start building" on
+// 4 Dec 2026, because the app plans the build and gives prompts, it doesn't build): make the build plan (the
 // starter kit; cost shown first), then the first slice, the build loop with its fix and next-slice prompts, and the
 // plan itself. The first prompt is worded for the coding tool chosen in Settings. Making it again asks first, because
 // it's another paid AI request.
@@ -88,7 +89,7 @@ struct StarterKitView: View {
             Text(repeatMessage)
         }
         .onAppear { cost = AppSettings.starterKitCost() }
-        .navigationTitle("Start building")
+        .navigationTitle("Plan the build")
         .navigationBarTitleDisplayMode(.inline)
     }
 

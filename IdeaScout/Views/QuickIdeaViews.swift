@@ -48,7 +48,8 @@ struct QuickIdeaSections: View {
             labelled("How it makes money", quick.money)
             labelled("Why it could work", quick.why)
             if !quick.size.isEmpty || !quick.tool.isEmpty {
-                labelled("Build", [quick.size.isEmpty ? "" : "\(quick.size) to build", quick.tool.isEmpty ? "" : "suits \(quick.tool)"]
+                // "Size", not "Build": IdeaScout doesn't build the app (owner, 4 Dec 2026).
+                labelled("Size", [quick.size.isEmpty ? "" : "a \(quick.size.lowercased()) job", quick.tool.isEmpty ? "" : "suits \(quick.tool)"]
                     .filter { !$0.isEmpty }.joined(separator: ", "))
             }
         }

@@ -98,9 +98,6 @@ struct InterestAreaAndToolTests {
         #expect(KillerEngine.critiquePrompt([], items: [], aboutMe: "", tool: tool, appType: appType).contains(wording))
         let idea = KillerIdea(key: "a", title: "A")
         #expect(StarterKitPrompts.prompt(.init(idea, aboutMe: "", tool: tool, appType: appType)).contains(wording))
-        let version = IdeaVersion(idea)
-        #expect(IdeaImprover.rewritePrompt(version, title: "A", evidence: [], aboutMe: "", tool: tool, appType: appType).contains(wording))
-        #expect(IdeaImprover.reviewPrompt(version, title: "A", evidence: [], aboutMe: "", tool: tool, appType: appType).contains(wording))
     }
 
     /// The app type is chosen first; existing users keep the type their tool gave them; a tool that can't build the

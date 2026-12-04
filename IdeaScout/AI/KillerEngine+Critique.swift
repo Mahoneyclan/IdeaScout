@@ -103,7 +103,7 @@ extension KillerEngine {
         return text
     }
 
-    /// The idea's job, features, price and competitors as prompt lines (shared with "Improve this idea").
+    /// The idea's job, features, price and competitors as prompt lines.
     static func offerText(oneJob: String, keep: [String], leaveOut: [String], price: Double, competitors: [Competitor],
                           fillsGap: Bool, salesModel: SalesModel? = nil) -> String {
         var text = ""

@@ -76,8 +76,8 @@ struct ExampleIdeaView: View {
             } header: {
                 Text("First prompt")
             } footer: {
-                Text("Paste it into \(example.idea.tool) to start building. With your own AI set up, Start building writes "
-                     + "this for your ideas.")
+                Text("Paste it into \(example.idea.tool) to start building. With your own AI set up, Plan the build "
+                     + "writes this for your ideas.")
             }
             Section {
                 NavigationLink { AISettings() } label: {

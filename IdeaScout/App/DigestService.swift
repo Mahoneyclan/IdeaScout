@@ -92,14 +92,10 @@ final class DigestService {
     var lastError: String?
     /// The key of the idea whose starter kit is being made, or `nil`. Only one kit is made at a time.
     var makingStarterKitFor: String?
-    /// The key of the idea being improved, or `nil`. Only one improvement runs at a time.
-    var improvingIdea: String?
-    /// What the running improvement is doing, for the screen ("Round 2 of 3: rewriting…").
-    var improveStep = ""
-    /// The key of the idea being shaped, or `nil`. Only one shaping round runs at a time.
-    var shapingIdea: String?
-    /// What the running shaping round is doing, for the screen.
-    var shapeStep = ""
+    /// The key of the idea getting feature suggestions, or `nil`. Only one request runs at a time.
+    var suggestingFeaturesFor: String?
+    /// The key of the idea being checked for weak spots, or `nil`. Only one check runs at a time.
+    var checkingWeakSpotsOf: String?
     /// What "Reimagine an app" is doing, for the screen; empty when it isn't running. Only one runs at a time.
     var undercutStep = ""
 
