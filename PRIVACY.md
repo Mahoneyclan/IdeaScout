@@ -1,6 +1,6 @@
 # IdeaScout Privacy Policy
 
-_Last updated: 3 December 2026_
+_Last updated: 6 December 2026_
 
 IdeaScout ("the app") is made by Mahoneyclan, a hobby developer ("we"). This policy explains what happens to your information when you use the app.
 
@@ -15,7 +15,7 @@ To come up with app ideas, when you use a cloud AI provider (for example Anthrop
 - The text you enter in **About me**, **Interest area** and **My pain points**
 - **Public posts and listings** the app collected (for example Hacker News posts and comments, App Store reviews, WordPress plugin reviews and government contract notices)
 - Your **notes on a saved project**, when you ask for variant suggestions
-- The **details of an idea**, when you ask for its starter kit or ask the app to improve it
+- The **details of an idea**, when you use Plan the build, ask for feature suggestions in Pick features, or ask Fix weak spots to find its weak points
 
 The app shows which company receives this, and the country where it's based, and asks for your agreement before sending anything. You can withdraw agreement at any time in Settings → Advanced → AI & costs; the app then uses Apple's on-device AI instead. Some providers are based in China; the app tells you when that's the case.
 
